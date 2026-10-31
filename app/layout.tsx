@@ -23,7 +23,13 @@ export const metadata: Metadata = {
       ? 'Ambiente interno para gestão de reservas do Top Haus.'
       : 'Reserve seu almoço ou rodízio no Top Haus Restaurante.',
     images: [
-      { url: '/og.png', width: 1536, height: 1024, alt: 'Top Haus Reservas' },
+      {
+        url: '/logo-tophaus.jpg',
+        width: 794,
+        height: 447,
+        type: 'image/jpeg',
+        alt: 'Logotipo oficial do Top Haus',
+      },
     ],
     locale: 'pt_BR',
     type: 'website',
@@ -36,7 +42,7 @@ export const metadata: Metadata = {
     description: isStaffSurface
       ? 'Ambiente interno para gestão de reservas do Top Haus.'
       : 'Reserve seu almoço ou rodízio no Top Haus Restaurante.',
-    images: ['/og.png'],
+    images: ['/logo-tophaus.jpg'],
   },
 };
 
