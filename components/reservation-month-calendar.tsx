@@ -125,7 +125,8 @@ export function ReservationMonthCalendar({
     month: 'long',
     year: 'numeric',
   }).format(new Date(year, monthNumber - 1, 1));
-  const total = days.reduce((sum, day) => sum + day.reservations, 0);
+  const totalReservations = days.reduce((sum, day) => sum + day.reservations, 0);
+  const totalSeats = days.reduce((sum, day) => sum + day.people, 0);
   const pending = days.reduce((sum, day) => sum + day.pending, 0);
   const today = brazilDate();
 
@@ -135,7 +136,7 @@ export function ReservationMonthCalendar({
         <div>
           <CardTitle className="text-xl font-bold">Calendário de reservas</CardTitle>
           <p className="mt-1 text-sm text-black/70">
-            Escolha um dia para abrir a lista de reservas e aprovações.
+            Veja os lugares reservados em cada dia e abra a lista de reservas e aprovações.
           </p>
         </div>
         <div className="flex items-center justify-between gap-2 sm:justify-end">
@@ -150,7 +151,8 @@ export function ReservationMonthCalendar({
       </CardHeader>
       <CardContent className="space-y-4">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm font-semibold">
-          <span>{hasData ? `${total} ${total === 1 ? 'reserva' : 'reservas'} no mês` : 'Totais do mês indisponíveis'}</span>
+          <span>{hasData ? `${totalSeats} ${totalSeats === 1 ? 'lugar reservado' : 'lugares reservados'} no mês` : 'Totais do mês indisponíveis'}</span>
+          {hasData && <span className="text-black/65">{totalReservations} {totalReservations === 1 ? 'reserva' : 'reservas'}</span>}
           {hasData && pending > 0 && <span className="rounded-full bg-amber-100 px-3 py-1 text-amber-950">{pending} aguardando aprovação</span>}
           <Button variant="ghost" size="sm" className="ml-auto" disabled={loading || !user} onClick={() => { cache.current.delete(month); setRefresh((current) => current + 1); }}>
             {loading ? <LoaderCircle className="animate-spin" /> : <RotateCw />}
@@ -160,12 +162,13 @@ export function ReservationMonthCalendar({
         {stale && <p className="text-sm font-medium text-amber-900">Há alterações recentes. Atualize o calendário para conferir os totais.</p>}
         {loading && <p className="text-sm text-black/70">Carregando os totais deste mês...</p>}
         {error && <p role="alert" className="text-sm font-medium text-red-800">{error}</p>}
-        <div className="grid grid-cols-7 gap-1 sm:gap-2" aria-label={`Reservas de ${label}`}>
+        <div className="grid grid-cols-7 gap-1 sm:gap-2" aria-label={`Lugares reservados em ${label}`}>
           {weekdays.map((weekday) => <div key={weekday} className="pb-1 text-center text-xs font-bold text-black/65">{weekday}</div>)}
           {cells.map((date, index) => {
             if (!date) return <div key={`empty-${index}`} aria-hidden="true" />;
             const summary = byDate.get(date);
             const count = summary?.reservations ?? 0;
+            const seats = summary?.people ?? 0;
             const approvals = summary?.pending ?? 0;
             return (
               <button
@@ -175,19 +178,23 @@ export function ReservationMonthCalendar({
                 onClick={() => onSelectDate(date)}
                 aria-current={date === today ? 'date' : undefined}
                 aria-pressed={date === selectedDate}
-                aria-label={`${date.slice(8, 10)}/${date.slice(5, 7)}/${date.slice(0, 4)}: ${hasData ? `${count} ${count === 1 ? 'reserva' : 'reservas'}${approvals ? `, ${approvals} aguardando aprovação` : ''}` : 'totais indisponíveis'}`}
-                className={`flex min-h-18 flex-col rounded-xl border p-1.5 text-left transition-colors sm:min-h-23 sm:p-2.5 ${date === selectedDate ? 'border-black bg-black text-white' : 'border-black/10 bg-stone-50 hover:border-black/50 hover:bg-stone-100'} ${date === today && date !== selectedDate ? 'ring-2 ring-inset ring-haus-terracotta' : ''}`}
+                aria-label={`${date.slice(8, 10)}/${date.slice(5, 7)}/${date.slice(0, 4)}: ${hasData ? `${seats} ${seats === 1 ? 'lugar reservado' : 'lugares reservados'}, ${count} ${count === 1 ? 'reserva' : 'reservas'}${approvals ? `, ${approvals} aguardando aprovação` : ''}` : 'totais indisponíveis'}`}
+                className={`flex min-h-23 flex-col rounded-xl border p-1.5 text-left transition-colors sm:min-h-28 sm:p-2.5 ${date === selectedDate ? 'border-black bg-black text-white' : 'border-black/10 bg-stone-50 hover:border-black/50 hover:bg-stone-100'} ${date === today && date !== selectedDate ? 'ring-2 ring-inset ring-haus-terracotta' : ''}`}
               >
                 <span className="text-sm font-bold sm:text-base">{Number(date.slice(8))}</span>
-                <span className={`mt-auto text-xs font-semibold sm:text-sm ${date === selectedDate ? 'text-white' : 'text-black/80'}`}>
-                  {hasData ? count : '—'} <span className="hidden sm:inline">{hasData ? count === 1 ? 'reserva' : 'reservas' : ''}</span>
+                <span className={`mt-auto text-base font-extrabold leading-none sm:text-xl ${date === selectedDate ? 'text-white' : 'text-black'}`}>
+                  {hasData ? seats : '—'}
                 </span>
-                {hasData && approvals > 0 && <span className={`mt-1 rounded-md px-1 py-0.5 text-[10px] font-bold leading-tight sm:text-xs ${date === selectedDate ? 'bg-white text-black' : 'bg-amber-100 text-amber-950'}`}>{approvals} pendente{approvals === 1 ? '' : 's'}</span>}
+                <span className={`text-[10px] font-semibold leading-tight sm:text-xs ${date === selectedDate ? 'text-white' : 'text-black/75'}`}>
+                  {hasData ? seats === 1 ? 'lugar' : 'lugares' : 'lugares'}
+                </span>
+                {hasData && <span className={`mt-1 text-[10px] leading-tight sm:text-xs ${date === selectedDate ? 'text-white/80' : 'text-black/65'}`}>{count} <span className="sm:hidden">res.</span><span className="hidden sm:inline">{count === 1 ? 'reserva' : 'reservas'}</span></span>}
+                {hasData && approvals > 0 && <span className={`mt-1 rounded-md px-1 py-0.5 text-[10px] font-bold leading-tight sm:text-xs ${date === selectedDate ? 'bg-white text-black' : 'bg-amber-100 text-amber-950'}`}><span className="sm:hidden">{approvals} pend.</span><span className="hidden sm:inline">{approvals} pendente{approvals === 1 ? '' : 's'}</span></span>}
               </button>
             );
           })}
         </div>
-        <p className="text-xs text-black/65">Contagem de reservas ativas. Cancelamentos e não comparecimentos ficam fora do calendário.</p>
+        <p className="text-xs text-black/65">Lugares de reservas ativas, inclusive as que aguardam aprovação. Cancelamentos e não comparecimentos ficam fora da contagem.</p>
       </CardContent>
     </Card>
   );
