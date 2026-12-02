@@ -18,6 +18,7 @@ import {
 import { ReasonDialog } from '@/components/reason-dialog';
 import { OfflineModeBanner } from '@/components/offline-mode-banner';
 import { ReservationCards } from '@/components/reservation-cards';
+import { ReservationMonthCalendar } from '@/components/reservation-month-calendar';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import {
@@ -117,10 +118,14 @@ export default function ReservationsPage() {
   const [dateFilter, setDateFilter] = useState(
     searchParams.get('data') ?? brazilDate(),
   );
+  const [calendarMonth, setCalendarMonth] = useState(
+    (searchParams.get('data') ?? brazilDate()).slice(0, 7),
+  );
   const [statusFilter, setStatusFilter] = useState('todos');
   const [showAdvancedFilters, setShowAdvancedFilters] = useState(false);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
+  const [calendarRevision, setCalendarRevision] = useState(0);
   const loadVersion = useRef(0);
   const invalidateLoads = useCallback(() => {
     loadVersion.current += 1;
@@ -144,6 +149,7 @@ export default function ReservationsPage() {
       if (!response.ok) throw new Error(data.error);
       setDeleting(null);
       await refresh(currentUser);
+      setCalendarRevision((current) => current + 1);
       setSuccess(
         'Reserva cancelada. Lugares liberados e motivo registrado no relatório.',
       );
@@ -277,9 +283,21 @@ export default function ReservationsPage() {
     setTargetId('');
     setSearch('');
     setDateFilter(date);
+    if (date) setCalendarMonth(date.slice(0, 7));
+  }
+
+  function selectCalendarDate(date: string) {
+    selectDate(date);
+    window.requestAnimationFrame(() =>
+      document.getElementById('reservas-do-dia')?.scrollIntoView({
+        behavior: 'smooth',
+        block: 'start',
+      }),
+    );
   }
 
   function applyStatus(id: string, status: string) {
+    setCalendarRevision((current) => current + 1);
     setReservations((current) => {
       const next = current.map((item) =>
         item.id === id ? { ...item, status } : item,
@@ -452,6 +470,7 @@ export default function ReservationsPage() {
       const editedName = editingReservation.customerName;
       setEditingReservation(null);
       await refresh(currentUser);
+      setCalendarRevision((current) => current + 1);
       setSuccess(`Reserva de ${editedName} atualizada com sucesso.`);
     } catch (caughtError) {
       setError(
@@ -575,7 +594,16 @@ export default function ReservationsPage() {
         </Card>
       </div>
 
-      <Card className="border border-black/10 bg-white shadow-[0_12px_36px_rgba(0,0,0,0.08)]">
+      <ReservationMonthCalendar
+        user={loading || offlineSavedAt ? null : currentUser}
+        month={calendarMonth}
+        onMonthChange={setCalendarMonth}
+        selectedDate={dateFilter}
+        onSelectDate={selectCalendarDate}
+        revision={calendarRevision}
+      />
+
+      <Card id="reservas-do-dia" className="scroll-mt-4 border border-black/10 bg-white shadow-[0_12px_36px_rgba(0,0,0,0.08)]">
         <CardHeader className="gap-4 border-b border-black/7 lg:flex-row lg:items-center lg:justify-between">
           <div>
             <CardTitle className="text-xl font-bold">
