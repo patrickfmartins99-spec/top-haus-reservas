@@ -10,6 +10,8 @@ import {
   createWhatsAppOutboxEvent,
   type WhatsAppOutboxInput,
 } from './whatsapp-outbox';
+import { shouldSendCustomerWhatsApp } from '@/lib/whatsapp';
+import { EXPERIENCE_DELAY_MINUTES, GOOGLE_REVIEW_SHORT_URL } from '@/lib/domain/experience-message';
 import {
   enqueueStaffNotification,
   dispatchStaffNotifications,
@@ -21,7 +23,8 @@ export function enqueueReservationEvent(
   input: WhatsAppOutboxInput,
 ) {
   const event = db.collection('whatsappQueue').doc();
-  writer.set(event, createWhatsAppOutboxEvent(input));
+  if (shouldSendCustomerWhatsApp(input.eventType, input.payload))
+    writer.set(event, createWhatsAppOutboxEvent(input));
   enqueueStaffNotification(db, writer, {
     id: event.id,
     eventType: input.eventType,
@@ -35,6 +38,21 @@ export function enqueueReservationEvent(
         }
       : undefined,
   });
+}
+
+export function enqueueReservationExperience(
+  db: Firestore,
+  writer: { set(ref: DocumentReference, data: DocumentData): unknown },
+  input: { id: string; whatsapp: string; customerName: string },
+) {
+  writer.set(db.collection('whatsappQueue').doc(), createWhatsAppOutboxEvent({
+    eventType: 'reservation_experience',
+    entityType: 'reservation',
+    entityId: input.id,
+    whatsapp: input.whatsapp,
+    sendAfter: new Date(Date.now() + EXPERIENCE_DELAY_MINUTES * 60_000),
+    payload: { customerName: input.customerName, reviewUrl: GOOGLE_REVIEW_SHORT_URL },
+  }));
 }
 
 export function hash(value: string) {

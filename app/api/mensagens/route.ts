@@ -2,14 +2,15 @@ import { FieldValue } from 'firebase-admin/firestore';
 import { NextResponse } from 'next/server';
 import { requireStaff } from '@/lib/auth/staff-request';
 import { getAdminDatabase } from '@/lib/firebase/admin';
-import { customerMessage, messageTitles, normalizeWhatsApp } from '@/lib/whatsapp';
+import { customerMessage, messageTitles, normalizeWhatsApp, shouldSendCustomerWhatsApp } from '@/lib/whatsapp';
 
 export async function GET(request: Request) {
   if (!await requireStaff(request)) return NextResponse.json({ error: 'Acesso restrito à equipe.' }, { status: 403 });
   const db = getAdminDatabase();
   if (!db) return NextResponse.json({ error: 'Sistema indisponível.' }, { status: 503 });
   const snapshot = await db.collection('whatsappQueue').where('status', '==', 'manual_pending').limit(100).get();
-  const items = await Promise.all(snapshot.docs.map(async (doc) => {
+  const active = snapshot.docs.filter((doc) => shouldSendCustomerWhatsApp(doc.data().eventType, doc.data().payload ?? {}));
+  const items = await Promise.all(active.map(async (doc) => {
     const data = doc.data();
     const current = await db.collection(data.entityType === 'waitlist' ? 'waitlist' : 'reservations').doc(data.entityId).get();
     const latest = current.data();

@@ -14,6 +14,7 @@ import {
   dispatchStaffNotifications,
 } from '@/lib/firebase/staff-push';
 import { createWhatsAppOutboxEvent } from '@/lib/firebase/whatsapp-outbox';
+import { EXPERIENCE_DELAY_MINUTES, GOOGLE_REVIEW_SHORT_URL } from '@/lib/domain/experience-message';
 
 const allowedStatuses = ['waiting', 'called', 'seated', 'removed', 'no_show'];
 
@@ -261,7 +262,7 @@ export async function PATCH(
             name: context.user?.displayName ?? context.decodedToken.name,
           },
         });
-        if (status !== 'no_show') {
+        if (status === 'called') {
           batch.set(
             eventRef,
             createWhatsAppOutboxEvent({
@@ -281,6 +282,23 @@ export async function PATCH(
                   ? { holdMinutes: WAITLIST_CALL_HOLD_MINUTES }
                   : {}),
               },
+            }),
+          );
+        }
+        if (status === 'seated') {
+          const enteredAt = previous.enteredAt?.toMillis?.();
+          const waitMinutes = typeof enteredAt === 'number'
+            ? Math.max(0, Math.floor((Date.now() - enteredAt) / 60_000))
+            : null;
+          batch.set(database.collection('whatsappQueue').doc(),
+            createWhatsAppOutboxEvent({
+              eventType: 'waitlist_experience',
+              entityType: 'waitlist',
+              entityId: id,
+              whatsapp: nextWhatsapp,
+              sendAfter: new Date(Date.now() + EXPERIENCE_DELAY_MINUTES * 60_000),
+              payload: { customerName: nextCustomerName, partySize: nextPartySize,
+                waitMinutes, reviewUrl: GOOGLE_REVIEW_SHORT_URL },
             }),
           );
         }

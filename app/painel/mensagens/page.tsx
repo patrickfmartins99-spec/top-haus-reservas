@@ -21,6 +21,7 @@ import {
   buildWhatsAppUrl,
   customerMessage,
   messageTitles,
+  customerMessageEvents,
 } from '@/lib/whatsapp';
 
 type Message = {
@@ -39,6 +40,8 @@ const example = {
   partySize: 4,
   service: 'rodizio',
   reservationCode: 'EXEMPLO-123',
+  reviewUrl: 'https://reservas-tophaus.netlify.app/avaliar',
+  waitMinutes: 35,
   previous: {
     customerName: 'Mariana',
     serviceDate: '2026-12-12',
@@ -228,9 +231,9 @@ export default function MessagesPage() {
           onChange={(e) => setModel(e.target.value)}
           className="w-full"
         >
-          {Object.entries(messageTitles).map(([key, title]) => (
+          {customerMessageEvents.map((key) => (
             <NativeSelectOption key={key} value={key}>
-              {key.startsWith('waitlist') ? 'Fila' : 'Reserva'} — {title}
+              {key.startsWith('waitlist') ? 'Fila' : 'Reserva'} — {messageTitles[key]}
             </NativeSelectOption>
           ))}
         </NativeSelect>

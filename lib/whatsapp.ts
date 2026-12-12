@@ -25,6 +25,8 @@ export const messageTitles: Record<string, string> = {
   waitlist_called: 'Sua mesa está disponível',
   waitlist_seated: 'Boas-vindas ao Top Haus',
   waitlist_removed: 'Saída da fila',
+  reservation_experience: 'Como está a experiência?',
+  waitlist_experience: 'Como está a experiência?',
 };
 
 export type MessageData = {
@@ -38,7 +40,23 @@ export type MessageData = {
   toStatus?: string;
   previous?: Record<string, unknown>;
   lateToleranceMinutes?: number;
+  reviewUrl?: string;
+  waitMinutes?: number | null;
 };
+export const customerMessageEvents = [
+  'reservation_confirmed', 'reservation_pending_approval', 'reservation_approved',
+  'reservation_updated', 'reservation_cancelled', 'reservation_no_show',
+  'waitlist_called', 'reservation_experience', 'waitlist_experience',
+] as const;
+const customerEvents = new Set<string>(customerMessageEvents);
+
+export function shouldSendCustomerWhatsApp(event: string, payload: Record<string, unknown>) {
+  if (!customerEvents.has(event)) return false;
+  if (event !== 'reservation_updated') return true;
+  const previous = payload.previous as Record<string, unknown> | undefined;
+  return !previous || ['serviceDate', 'service', 'arrivalTime', 'partySize', 'customerName']
+    .some((key) => textValue(previous[key]) !== textValue(payload[key]));
+}
 function textValue(value: unknown) {
   return typeof value === 'string' || typeof value === 'number'
     ? String(value)
@@ -50,7 +68,9 @@ export function customerMessage(event: string, data: MessageData) {
   const intro = [
     'reservation_confirmed',
     'reservation_pending_approval',
-    'waitlist_created',
+    'waitlist_called',
+    'reservation_experience',
+    'waitlist_experience',
   ].includes(event)
     ? ' Aqui é a equipe do Top Haus. 🤎'
     : ' 🤎';
@@ -59,11 +79,11 @@ export function customerMessage(event: string, data: MessageData) {
   const details = `📅 *${date}* · *${data.service === 'almoco' ? 'Almoço' : 'Rodízio'}*\n🕒 Chegada: *${data.arrivalTime ?? ''}*\n👥 *${data.partySize ?? 1} pessoa(s)*\n🔖 Código: *${data.reservationCode ?? ''}*`;
   const rules = `Tolerância de *${data.lateToleranceMinutes ?? 10} minutos* após o horário combinado. Alterações e cancelamentos pelo site até *24h antes*; depois, fale com a equipe.`;
   if (event === 'reservation_pending_approval')
-    return `${hello}\n\nRecebemos o pedido para o seu grupo e vamos conferir os detalhes com carinho. A reserva *ainda não está confirmada*.\n\n${details}\n\nAcompanhe a aprovação pelo site. Se precisar de algo, fale com a gente!`;
+    return `${hello}\n\nRecebemos sua *solicitação de reserva*! Como o grupo ultrapassa o limite de aprovação automática, nossa equipe vai conferir a disponibilidade. A reserva *ainda não está confirmada*. Avisaremos você assim que a análise terminar. 🤎`;
   if (event === 'reservation_confirmed' || event === 'reservation_approved')
-    return `${hello}\n\n${event === 'reservation_approved' ? '*Sua reserva foi aprovada!*' : '*Sua reserva está confirmada!*'} Vai ser um prazer receber vocês.\n\n${details}\n\n${rules}\n\nAté breve no Top Haus!`;
+    return `${hello}\n\n${event === 'reservation_approved' ? '*Sua reserva foi aprovada!*' : '*Sua reserva está confirmada!*'} Vai ser um prazer receber vocês.\n\n${details}\n\n${rules}\n\nAté breve!`;
   if (event === 'reservation_cancelled')
-    return `${hello}\n\nSua reserva *foi cancelada* e os lugares foram liberados. Sentimos muito por não receber vocês desta vez!\n\n${details}\n\nSe não era o esperado, responda por aqui. Esperamos vocês em outra oportunidade!`;
+    return `${hello}\n\nSua reserva de *${date}* *foi cancelada*. Sentimos muito por não receber vocês desta vez. Se precisar de ajuda, responda esta mensagem. Esperamos vocês em outra oportunidade! 🤎`;
   if (event === 'reservation_updated') {
     const labels: Record<string, string> = {
       serviceDate: 'Data',
@@ -93,16 +113,24 @@ export function customerMessage(event: string, data: MessageData) {
       )
       .join('\n');
     const pending = (data.toStatus ?? data.status) === 'pending_approval';
-    return `${hello}\n\n*Atualizamos sua reserva.*${changes ? `\n\n${changes}` : ''}\n\n${details}\n\n${pending ? '*Aguarde a aprovação da equipe; a reserva ainda não está confirmada.*' : 'Confira se ficou tudo como combinado. Se precisar de ajuda, estamos por aqui!'}\n\nEsperamos vocês no Top Haus!`;
+    return `${hello}\n\n*Atualizamos sua reserva.*${changes ? `\n\n${changes}` : ''}\n\n${pending ? '*Aguarde a aprovação da equipe; a reserva ainda não está confirmada.*' : 'Confira se ficou tudo como combinado. Se precisar de ajuda, estamos por aqui!'} 🤎`;
   }
   if (event === 'reservation_presence_confirmed')
     return `${hello}\n\n*Presença confirmada!* Obrigado por avisar. Estamos esperando vocês!\n\n${details}\n\nLembre-se da tolerância de *${data.lateToleranceMinutes ?? 10} minutos*. Até breve!`;
   if (event === 'reservation_no_show')
-    return `${hello}\n\nSua reserva *foi encerrada por ausência* dentro do prazo de chegada. Sentimos falta de vocês!\n\n${details}\n\nAinda estão a caminho? Fale com a equipe para conferirmos a disponibilidade, sem garantia dos lugares anteriores.`;
+    return `${hello}\n\nSua reserva de *${date}* foi *encerrada por ausência* após o horário de chegada. Sentimos falta de vocês! Se ainda estiverem a caminho, fale com a equipe para conferirmos a disponibilidade.`;
   if (event === 'waitlist_created')
     return `${hello}\n\nVocês já estão na *fila de espera para ${data.partySize ?? 1} pessoa(s)*. Obrigado pela paciência!\n\nFiquem por perto e de olho neste WhatsApp: chamaremos assim que houver uma mesa para o grupo. Se precisarem sair ou alterar os dados, avisem a recepção. Até breve!`;
   if (event === 'waitlist_called')
-    return `${hello}\n\n*Chegou a vez de vocês!* 🎉 Temos uma mesa para *${data.partySize ?? 1} pessoa(s)*.\n\nVenham à *recepção agora* e informem o nome da lista. A mesa ficará disponível por apenas *3 minutos a partir desta chamada*; depois, poderemos chamar o próximo grupo.\n\nEstamos esperando vocês!`;
+    return `${hello}\n\n*Chegou a vez de vocês!* 🎉 A mesa está disponível. Venham à *recepção* e informem o nome da lista. Vamos aguardá-los por *3 minutos a partir desta chamada*. Até já!`;
+  if (event === 'reservation_experience' || event === 'waitlist_experience') {
+    const waitNote = event === 'waitlist_experience'
+      ? data.waitMinutes !== null && data.waitMinutes !== undefined && data.waitMinutes >= 30
+        ? 'Pedimos desculpas pela demora e agradecemos por terem esperado para estar com a gente.\n\n'
+        : 'Que bom que vocês decidiram esperar para viver essa experiência com a gente! Obrigado pela paciência.\n\n'
+      : '';
+    return `${hello}\n\n${waitNote}Como está sendo a experiência de vocês por aqui? Está tudo como esperavam? Se pudermos ajudar em algo, responda esta mensagem ou chame nossa equipe.\n\nSe quiser, deixe sua *avaliação no Google*: ${data.reviewUrl ?? ''}\n\nO QR code também está disponível no caixa. Aproveitem a visita! 🍽️`;
+  }
   if (event === 'waitlist_updated')
     return `${hello}\n\n*Atualizamos os dados da fila:* ${name}, grupo de *${data.partySize ?? 1} pessoa(s)*.\n\nFiquem por perto: chamaremos por aqui quando houver uma mesa para vocês. Obrigado por nos avisar!`;
   if (event === 'waitlist_removed')

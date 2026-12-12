@@ -1,6 +1,6 @@
 import 'server-only';
 
-import { FieldValue } from 'firebase-admin/firestore';
+import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 
 export type WhatsAppEventType =
   | 'reservation_confirmed'
@@ -16,7 +16,9 @@ export type WhatsAppEventType =
   | 'waitlist_updated'
   | 'waitlist_called'
   | 'waitlist_seated'
-  | 'waitlist_removed';
+  | 'waitlist_removed'
+  | 'reservation_experience'
+  | 'waitlist_experience';
 
 export type WhatsAppOutboxInput = {
   eventType: WhatsAppEventType;
@@ -24,6 +26,7 @@ export type WhatsAppOutboxInput = {
   entityId: string;
   whatsapp: string;
   payload: Record<string, unknown>;
+  sendAfter?: Date;
   staffNotification?: {
     actorType: 'customer' | 'staff' | 'system';
     actorName?: string;
@@ -40,7 +43,8 @@ export function createWhatsAppOutboxEvent(input: WhatsAppOutboxInput) {
     entityId: input.entityId,
     recipientWhatsapp: input.whatsapp.replace(/\D/g, ''),
     payload: input.payload,
-    status: 'manual_pending',
+    status: input.sendAfter ? 'scheduled' : 'manual_pending',
+    ...(input.sendAfter ? { sendAfter: Timestamp.fromDate(input.sendAfter) } : {}),
     attempts: 0,
     createdAt: FieldValue.serverTimestamp(),
     updatedAt: FieldValue.serverTimestamp(),

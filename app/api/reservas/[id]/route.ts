@@ -29,6 +29,7 @@ import { getAdminDatabase } from '@/lib/firebase/admin';
 import { type WhatsAppEventType } from '@/lib/firebase/whatsapp-outbox';
 import {
   enqueueReservationEvent,
+  enqueueReservationExperience,
   dispatchReservationPush,
 } from '@/lib/firebase/reservation-notifications';
 import { deleteReservation } from '@/lib/firebase/delete-reservation';
@@ -312,6 +313,12 @@ export async function PATCH(
             actorName: context.user?.displayName ?? context.decodedToken.name,
           },
         });
+        if (status === 'seated')
+          enqueueReservationExperience(database, transaction, {
+            id,
+            whatsapp: String(previous.whatsapp ?? ''),
+            customerName: String(previous.customerName ?? ''),
+          });
         return true;
       });
       if (changed) after(() => dispatchReservationPush(database, id));
@@ -749,6 +756,12 @@ export async function PATCH(
             actorName: context.user?.displayName ?? context.decodedToken.name,
           },
         });
+        if (eventType === 'reservation_seated')
+          enqueueReservationExperience(database, transaction, {
+            id,
+            whatsapp: updatedReservation.whatsapp,
+            customerName: updatedReservation.customerName,
+          });
       }
     });
   } catch (error) {

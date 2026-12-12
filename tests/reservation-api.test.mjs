@@ -131,6 +131,10 @@ function harness(initial = {}) {
     '@/lib/domain/service-outcomes': outcomes,
     '@/lib/domain/reservation-code': codes,
     '@/lib/domain/waitlist-time': waitlistTime,
+    '@/lib/domain/experience-message': {
+      EXPERIENCE_DELAY_MINUTES: 40,
+      GOOGLE_REVIEW_SHORT_URL: 'https://reservas-tophaus.netlify.app/avaliar',
+    },
     '@/lib/domain/creation-request': creationRequest,
     '@/lib/domain/operational-settings': {
       getOperationalSettings: async () => settings,
@@ -147,6 +151,7 @@ function harness(initial = {}) {
     '@/lib/firebase/admin': { getAdminDatabase: () => db },
     '@/lib/firebase/reservation-notifications': {
       enqueueReservationEvent: (_db, _tx, event) => events.push(event),
+      enqueueReservationExperience: (_db, _tx, event) => events.push({ eventType: 'reservation_experience', ...event }),
       dispatchReservationPush: async () => undefined,
     },
     '@/lib/firebase/staff-push': {
@@ -246,7 +251,7 @@ const queueSample = {
   revision: 0,
 };
 
-test('repeating one waitlist creation returns the original entry and emits one message', async () => {
+test('repeating one waitlist creation returns the original entry without a customer message', async () => {
   const h = harness();
   const input = {
     customerName: 'Cliente teste',
@@ -277,7 +282,7 @@ test('repeating one waitlist creation returns the original entry and emits one m
   assert.equal(
     [...h.records.keys()].filter((key) => key.startsWith('whatsappQueue/'))
       .length,
-    1,
+    0,
   );
   assert.equal(h.events.length, 1);
   assert.equal((await h.createQueue({ ...input, partySize: 4 })).status, 409);
@@ -323,6 +328,9 @@ test('arrival and removal cannot both close the same queue entry', async () => {
   assert.equal(h.events.length, 1);
   assert.equal(h.records.get('waitlist/q1').status, 'seated');
   assert.ok(h.records.get('waitlist/q1').endedAt);
+  const experience = [...h.records.entries()].find(([key]) => key.startsWith('whatsappQueue/'))?.[1];
+  assert.equal(experience?.eventType, 'waitlist_experience');
+  assert.equal(experience?.sendAfter instanceof Date, true);
 });
 
 test('queue rejects stale edits, changes to closed entries and invalid transitions', async () => {

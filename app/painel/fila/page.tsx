@@ -54,7 +54,6 @@ import {
   readStaffCache,
   writeStaffCache,
 } from '@/lib/offline/staff-cache';
-import { buildWhatsAppUrl, customerMessage } from '@/lib/whatsapp';
 
 type QueueStatus = 'waiting' | 'called' | 'seated' | 'removed' | 'no_show';
 type QueueEntry = {
@@ -500,15 +499,6 @@ export default function WaitlistPage() {
             </p>
           ) : null}
           {activeQueue.map((entry, index) => {
-            const whatsappUrl = buildWhatsAppUrl(
-              entry.whatsapp,
-              customerMessage(
-                entry.status === 'called'
-                  ? 'waitlist_called'
-                  : 'waitlist_created',
-                entry,
-              ),
-            );
             const waitTime = formatDurationClock(
               waitDurationMilliseconds(entry, now),
             );
@@ -563,7 +553,7 @@ export default function WaitlistPage() {
                       <Check /> Confirmar chegada
                     </Button>
                   ) : null}
-                  {whatsappUrl ? (
+                  {entry.status === 'called' ? (
                     <a
                       href="/painel/mensagens"
                       target="_blank"
@@ -611,8 +601,7 @@ export default function WaitlistPage() {
       </Card>
 
       <p className="text-xs leading-5 text-black/65">
-        WhatsApp assistido: confira a mensagem pronta antes de enviar ao
-        cliente.
+        O aviso de chamada fica pronto em Mensagens. A entrada na fila e a chegada não geram mensagem.
       </p>
 
       <Dialog

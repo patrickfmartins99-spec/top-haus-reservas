@@ -12,7 +12,6 @@ import {
   enqueueStaffNotification,
   dispatchStaffNotifications,
 } from '@/lib/firebase/staff-push';
-import { createWhatsAppOutboxEvent } from '@/lib/firebase/whatsapp-outbox';
 
 function serializeTimestamp(value: unknown) {
   if (
@@ -148,7 +147,7 @@ export async function POST(request: Request) {
         .collection('waitlist')
         .doc(creationDocumentId('waitlist', requestKey, actorId))
     : database.collection('waitlist').doc();
-  const whatsappEventRef = database.collection('whatsappQueue').doc();
+  const notificationId = database.collection('staffNotifications').doc().id;
   try {
     const result = await database.runTransaction(async (transaction) => {
       if (requestHash) {
@@ -166,7 +165,6 @@ export async function POST(request: Request) {
         ...(requestHash ? { creationRequestHash: requestHash } : {}),
         status: 'waiting',
         revision: 0,
-        notificationStatus: 'pending_whatsapp_integration',
         enteredAt: FieldValue.serverTimestamp(),
         updatedAt: FieldValue.serverTimestamp(),
         createdBy: actorId,
@@ -179,18 +177,8 @@ export async function POST(request: Request) {
         changes: { customerName, partySize },
         createdAt: FieldValue.serverTimestamp(),
       });
-      transaction.set(
-        whatsappEventRef,
-        createWhatsAppOutboxEvent({
-          eventType: 'waitlist_created',
-          entityType: 'waitlist',
-          entityId: entryRef.id,
-          whatsapp,
-          payload: { customerName, partySize },
-        }),
-      );
       enqueueStaffNotification(database, transaction, {
-        id: whatsappEventRef.id,
+        id: notificationId,
         eventType: 'waitlist_created',
         entityId: entryRef.id,
         entityType: 'waitlist',
