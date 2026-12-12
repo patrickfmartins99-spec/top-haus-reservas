@@ -124,12 +124,20 @@ export function customerMessage(event: string, data: MessageData) {
   if (event === 'waitlist_called')
     return `${hello}\n\n*Chegou a vez de vocês!* 🎉 A mesa está disponível. Venham à *recepção* e informem o nome da lista. Vamos aguardá-los por *3 minutos a partir desta chamada*. Até já!`;
   if (event === 'reservation_experience' || event === 'waitlist_experience') {
-    const waitNote = event === 'waitlist_experience'
-      ? data.waitMinutes !== null && data.waitMinutes !== undefined && data.waitMinutes >= 30
-        ? 'Pedimos desculpas pela demora e agradecemos por terem esperado para estar com a gente.\n\n'
-        : 'Que bom que vocês decidiram esperar para viver essa experiência com a gente! Obrigado pela paciência.\n\n'
-      : '';
-    return `${hello}\n\n${waitNote}Como está sendo a experiência de vocês por aqui? Está tudo como esperavam? Se pudermos ajudar em algo, responda esta mensagem ou chame nossa equipe.\n\nSe quiser, deixe sua *avaliação no Google*: ${data.reviewUrl ?? ''}\n\nO QR code também está disponível no caixa. Aproveitem a visita! 🍽️`;
+    const fromWaitlist = event === 'waitlist_experience';
+    const waitedLong = data.waitMinutes !== null && data.waitMinutes !== undefined && data.waitMinutes >= 30;
+    const opening = fromWaitlist
+      ? waitedLong
+        ? `Oi, ${name}! Pedimos desculpas pela demora e agradecemos por terem esperado para estar com a gente. 🤎`
+        : `Oi, ${name}! Que bom que vocês decidiram esperar para estar com a gente. 🤎`
+      : `Oi, ${name}! Aqui é a equipe do Top Haus. Que bom ter vocês com a gente hoje. 🤎`;
+    const question = fromWaitlist
+      ? 'Passando para saber como está sendo a *experiência de vocês* agora que já se acomodaram: estão sendo bem atendidos? Bem servidos? Tem algo que possamos fazer para deixar esse momento ainda melhor?'
+      : 'Passando para saber como está sendo a *experiência de vocês*: estão sendo bem atendidos? Bem servidos? Tem algo que possamos fazer para deixar esse momento ainda melhor?';
+    const care = fromWaitlist
+      ? 'Podem nos contar por aqui. Estamos por perto e queremos cuidar de vocês.'
+      : 'Podem nos contar por aqui. Estamos por perto e queremos cuidar de vocês enquanto aproveitam a casa.';
+    return `${opening}\n\n${question}\n\n${care}\n\nSe quiserem nos deixar uma *avaliação no Google*, vamos adorar ler: ${data.reviewUrl ?? ''}`;
   }
   if (event === 'waitlist_updated')
     return `${hello}\n\n*Atualizamos os dados da fila:* ${name}, grupo de *${data.partySize ?? 1} pessoa(s)*.\n\nFiquem por perto: chamaremos por aqui quando houver uma mesa para vocês. Obrigado por nos avisar!`;

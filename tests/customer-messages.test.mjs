@@ -42,10 +42,13 @@ test('experience check-in varies by reservation and length of wait', () => {
   const booked = customerMessage('reservation_experience', data);
   const shortWait = customerMessage('waitlist_experience', { ...data, waitMinutes: 12 });
   const longWait = customerMessage('waitlist_experience', { ...data, waitMinutes: 45 });
-  assert.match(booked, /Como está sendo a experiência/);
+  assert.match(booked, /Passando para saber como está sendo a \*experiência de vocês\*/);
   assert.doesNotMatch(booked, /decidiram esperar/);
   assert.match(shortWait, /decidiram esperar/);
   assert.match(longWait, /desculpas pela demora/);
   assert.match(longWait, /reservas-tophaus.netlify.app\/avaliar/);
-  assert.doesNotMatch(longWait, /bombom|sincera/);
+  for (const message of [booked, shortWait, longWait]) {
+    assert.equal((message.match(/experiência/gi) ?? []).length, 1);
+    assert.doesNotMatch(message, /bombom|sincera|QR code/);
+  }
 });
