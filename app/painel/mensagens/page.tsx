@@ -40,7 +40,7 @@ const example = {
   partySize: 4,
   service: 'rodizio',
   reservationCode: 'EXEMPLO-123',
-  reviewUrl: 'https://reservas-tophaus.netlify.app/avaliar',
+  reviewUrl: `${process.env.NEXT_PUBLIC_SITE_URL ?? 'https://reservas-tophaus.netlify.app'}/avaliar`,
   waitMinutes: 35,
   previous: {
     customerName: 'Mariana',
@@ -233,7 +233,8 @@ export default function MessagesPage() {
         >
           {customerMessageEvents.map((key) => (
             <NativeSelectOption key={key} value={key}>
-              {key.startsWith('waitlist') ? 'Fila' : 'Reserva'} — {messageTitles[key]}
+              {key.startsWith('waitlist') ? 'Fila' : 'Reserva'} —{' '}
+              {messageTitles[key]}
             </NativeSelectOption>
           ))}
         </NativeSelect>

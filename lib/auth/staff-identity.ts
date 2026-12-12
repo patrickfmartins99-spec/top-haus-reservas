@@ -1,4 +1,6 @@
-export const STAFF_AUTH_DOMAIN = 'staff.reservastophausnavega.firebaseapp.com';
+const projectId =
+  process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID ?? 'reservastophausnavega';
+export const STAFF_AUTH_DOMAIN = `staff.${projectId}.firebaseapp.com`;
 
 export function normalizeUsername(value: string) {
   return value.trim().toLowerCase();

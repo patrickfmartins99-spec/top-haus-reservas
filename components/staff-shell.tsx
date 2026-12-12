@@ -36,6 +36,7 @@ import {
 } from '@/components/staff-push-controls';
 import { StaffSession, type StaffProfile } from '@/components/staff-session';
 import { BrandLogo } from '@/components/brand-logo';
+import { UnitSwitcher } from '@/components/unit-switcher';
 import { StaffLaunchScreen } from '@/components/staff-launch-screen';
 import { buttonVariants } from '@/components/ui/button';
 import {
@@ -532,6 +533,8 @@ export function StaffShell({ children }: { children: ReactNode }) {
                 </Link>
               </div>
             </header>
+
+            <UnitSwitcher staff />
 
             {offlineSession ? (
               <div className="border-b border-amber-700/20 bg-amber-50 px-4 py-2 text-center text-sm font-semibold text-amber-950 sm:px-6">

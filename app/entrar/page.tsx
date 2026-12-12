@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 
 import { BrandLogo } from '@/components/brand-logo';
+import { UnitSwitcher } from '@/components/unit-switcher';
 import { StaffLaunchScreen } from '@/components/staff-launch-screen';
 import { StaffInstallButton } from '@/components/staff-install-button';
 import { Button } from '@/components/ui/button';
@@ -131,6 +132,7 @@ export default function LoginPage() {
   return (
     <main className="min-h-screen bg-[#efede8] text-haus-ink">
       {checkingSavedSession && <StaffLaunchScreen />}
+      <UnitSwitcher staff />
       <div className="grid min-h-screen lg:grid-cols-[1.05fr_0.95fr]">
         <section className="relative hidden overflow-hidden bg-black p-12 text-white lg:flex lg:flex-col">
           <div
@@ -222,7 +224,7 @@ export default function LoginPage() {
                         ? 'Limite diário do Firebase atingido'
                         : firebaseStatus === 'offline'
                           ? 'Sem internet. Use a sessão salva para consultar a última cópia, se disponível.'
-                        : 'Não foi possível acessar o Firebase'}
+                          : 'Não foi possível acessar o Firebase'}
               </div>
             </CardHeader>
             <CardContent>

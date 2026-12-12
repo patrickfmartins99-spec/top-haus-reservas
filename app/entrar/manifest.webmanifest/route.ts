@@ -1,13 +1,14 @@
 import type { MetadataRoute } from 'next';
+import { currentUnit } from '@/lib/domain/unit';
 
 export const dynamic = 'force-static';
 
 export function GET() {
   const manifest: MetadataRoute.Manifest = {
     id: '/entrar',
-    name: 'Top Haus Reservas — Equipe',
+    name: `Top Haus Reservas — ${currentUnit}`,
     short_name: 'Reservas',
-    description: 'Gestão interna de reservas do Top Haus.',
+    description: `Gestão interna de reservas do Top Haus ${currentUnit}.`,
     start_url: '/entrar',
     scope: '/',
     display: 'standalone',

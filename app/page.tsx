@@ -22,6 +22,7 @@ import {
   canBook,
 } from '@/lib/domain/reservations';
 import { BrandLogo } from '@/components/brand-logo';
+import { UnitSwitcher } from '@/components/unit-switcher';
 import { Button } from '@/components/ui/button';
 import {
   Card,
@@ -252,6 +253,8 @@ export default function Home() {
           </div>
         </div>
       </header>
+
+      <UnitSwitcher />
 
       <section id="inicio" className="relative bg-haus-ink text-white">
         <div className="absolute inset-0 overflow-hidden" aria-hidden="true">

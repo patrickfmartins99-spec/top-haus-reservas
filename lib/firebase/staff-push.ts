@@ -219,7 +219,11 @@ export async function sendStaffPush(
       timeout: 5000,
       vapidDetails: {
         ...keys,
-        subject: 'https://reservas-tophaus.netlify.app',
+        subject:
+          typeof process === 'undefined'
+            ? 'https://reservas-tophaus.netlify.app'
+            : (process.env.NEXT_PUBLIC_SITE_URL ??
+              'https://reservas-tophaus.netlify.app'),
       },
     },
   );

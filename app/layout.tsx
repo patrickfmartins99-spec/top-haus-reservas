@@ -1,24 +1,22 @@
 import type { Metadata, Viewport } from 'next';
+import { currentUnit } from '@/lib/domain/unit';
 import './globals.css';
 
 const isStaffSurface = false;
+const title = `Reservas | Top Haus ${currentUnit}`;
 
 export const metadata: Metadata = {
   metadataBase: new URL(
     process.env.NEXT_PUBLIC_SITE_URL ?? 'http://localhost:3000',
   ),
   applicationName: 'Top Haus Reservas',
-  title: isStaffSurface
-    ? 'Equipe | Top Haus Reservas'
-    : 'Reservas | Top Haus Restaurante',
+  title: isStaffSurface ? `Equipe | Top Haus ${currentUnit}` : title,
   description: isStaffSurface
     ? 'Ambiente interno para gestão de reservas do Top Haus.'
     : 'Reserve seu almoço ou rodízio no Top Haus Restaurante.',
   robots: isStaffSurface ? { index: false, follow: false } : undefined,
   openGraph: {
-    title: isStaffSurface
-      ? 'Equipe | Top Haus Reservas'
-      : 'Reservas | Top Haus Restaurante',
+    title: isStaffSurface ? `Equipe | Top Haus ${currentUnit}` : title,
     description: isStaffSurface
       ? 'Ambiente interno para gestão de reservas do Top Haus.'
       : 'Reserve seu almoço ou rodízio no Top Haus Restaurante.',
@@ -36,9 +34,7 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: 'summary_large_image',
-    title: isStaffSurface
-      ? 'Equipe | Top Haus Reservas'
-      : 'Reservas | Top Haus Restaurante',
+    title: isStaffSurface ? `Equipe | Top Haus ${currentUnit}` : title,
     description: isStaffSurface
       ? 'Ambiente interno para gestão de reservas do Top Haus.'
       : 'Reserve seu almoço ou rodízio no Top Haus Restaurante.',
