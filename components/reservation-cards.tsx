@@ -14,6 +14,7 @@ type Item = {
   tableLabel: string;
   whatsapp?: string;
   notes?: string;
+  arrivalTimeAuthorizedBy?: string;
 };
 const labels: Record<string, string> = {
   pending_approval: 'Aguardando aprovação',
@@ -103,6 +104,11 @@ export function ReservationCards({
           {r.notes && (
             <p className="whitespace-pre-wrap break-words text-sm text-black/80">
               <strong>Observações:</strong> {r.notes}
+            </p>
+          )}
+          {r.arrivalTimeAuthorizedBy && (
+            <p className="rounded-xl border border-[#b99678] bg-[#f7ede3] p-3 text-sm font-semibold text-[#352316]">
+              Horário de exceção · Autorizado por {r.arrivalTimeAuthorizedBy}
             </p>
           )}
           <details className="text-sm text-black/80">

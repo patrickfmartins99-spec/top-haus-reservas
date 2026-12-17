@@ -1,17 +1,36 @@
-import { currentUnit, otherUnit, otherUnitUrl } from '@/lib/domain/unit';
+'use client';
+
+import { currentUnit } from '@/lib/domain/unit';
 
 export function UnitSwitcher({ staff = false }: { staff?: boolean }) {
+  const selectionUrl = staff ? '/entrar' : '/';
+
+  function confirmChange(event: React.MouseEvent<HTMLAnchorElement>) {
+    const unsaved = document.querySelector(
+      'form[data-reservation-form="true"][data-dirty="true"]',
+    );
+    if (
+      unsaved &&
+      !window.confirm(
+        'Os dados desta reserva ainda não foram salvos. Deseja trocar de unidade?',
+      )
+    ) {
+      event.preventDefault();
+    }
+  }
+
   return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-black/10 bg-[#f5f0eb] px-4 py-2 text-xs font-semibold text-[#3f281c] sm:px-8">
-      <span>Unidade: {currentUnit}</span>
-      {otherUnitUrl ? (
-        <a
-          href={`${otherUnitUrl}${staff ? '/entrar' : '/'}`}
-          className="rounded-md underline underline-offset-2 hover:text-black focus-visible:outline-2 focus-visible:outline-offset-2"
-        >
-          Acessar {otherUnit}
-        </a>
-      ) : null}
+    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-black/10 bg-[#f5f0eb] px-4 py-2 text-sm font-semibold text-[#3f281c] sm:px-8">
+      <span>
+        Unidade: <strong className="font-extrabold">{currentUnit}</strong>
+      </span>
+      <a
+        href={selectionUrl}
+        onClick={confirmChange}
+        className="flex min-h-10 items-center rounded-lg border border-[#8b6b54] px-3 font-bold hover:bg-[#eadccf] focus-visible:outline-2 focus-visible:outline-offset-2"
+      >
+        Alterar unidade
+      </a>
     </div>
   );
 }

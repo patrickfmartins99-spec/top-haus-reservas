@@ -21,6 +21,16 @@ test('cria confirmação de reserva com todos os dados', () => {
   assert.match(message, /ABC123/);
 });
 
+test('confirmação e aprovação incluem a observação, sem divulgar o autorizador interno', () => {
+  for (const event of ['reservation_confirmed', 'reservation_approved']) {
+    const message = buildMessage(event, { ...reservation, notes: 'Aniversário', arrivalTimeAuthorizedBy: 'Gerente' });
+    assert.match(message, /Observação recebida.*Aniversário/);
+    assert.doesNotMatch(message, /Gerente/);
+  }
+  const pending = buildMessage('reservation_pending_approval', { ...reservation, notes: 'Aniversário' });
+  assert.doesNotMatch(pending, /Aniversário|ABC123/);
+});
+
 test('informa alterações realizadas e os dados atuais', () => {
   const message = buildMessage('reservation_updated', {
     ...reservation,

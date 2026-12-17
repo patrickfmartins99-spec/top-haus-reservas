@@ -37,6 +37,17 @@ test('approval request is short; approval has full details; update only shows ch
   assert.doesNotMatch(updated, /Código|Chegada:/);
 });
 
+test('confirmation and approval acknowledge observations without exposing the internal authorizer', () => {
+  const data = { ...reservation, notes: 'Aniversário, mesa perto da janela', arrivalTimeAuthorizedBy: 'Gerente' };
+  for (const event of ['reservation_confirmed', 'reservation_approved']) {
+    const message = customerMessage(event, data);
+    assert.match(message, /Observação recebida/);
+    assert.match(message, /Aniversário, mesa perto da janela/);
+    assert.doesNotMatch(message, /Gerente/);
+  }
+  assert.doesNotMatch(customerMessage('reservation_pending_approval', data), /Aniversário/);
+});
+
 test('experience check-in varies by reservation and length of wait', () => {
   const data = { customerName: 'Patrick', reviewUrl: 'https://reservas-tophaus.netlify.app/avaliar' };
   const booked = customerMessage('reservation_experience', data);

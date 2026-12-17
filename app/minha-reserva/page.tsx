@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 
 import { BrandLogo } from '@/components/brand-logo';
+import { UnitSwitcher } from '@/components/unit-switcher';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import {
@@ -230,6 +231,7 @@ export default function MinhaReservaPage() {
           </Link>
         </div>
       </header>
+      <UnitSwitcher />
       <section className="mx-auto grid max-w-6xl gap-8 px-5 py-10 sm:px-8 lg:grid-cols-[0.78fr_1.22fr] lg:py-16">
         <div className="max-w-md pt-3">
           <p className="text-xs font-bold uppercase tracking-[0.18em] text-haus-terracotta">
@@ -545,7 +547,11 @@ export default function MinhaReservaPage() {
                     type="date"
                     value={draft.serviceDate}
                     onChange={(event) =>
-                      setDraft({ ...draft, serviceDate: event.target.value })
+                      setDraft({
+                        ...draft,
+                        serviceDate: event.target.value,
+                        arrivalTime: times[draft.service][0],
+                      })
                     }
                     required
                   />
@@ -583,6 +589,11 @@ export default function MinhaReservaPage() {
                     }
                     className="w-full"
                   >
+                    {!times[draft.service].includes(draft.arrivalTime) && (
+                      <NativeSelectOption value={draft.arrivalTime}>
+                        {draft.arrivalTime} · combinado com a equipe
+                      </NativeSelectOption>
+                    )}
                     {times[draft.service].map((time) => (
                       <NativeSelectOption key={time} value={time}>
                         {time}

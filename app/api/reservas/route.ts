@@ -5,11 +5,13 @@ import { after, NextResponse } from 'next/server';
 
 import {
   ALLOWED_TIMES,
+  arrivalTimeNeedsAuthorization,
   isMonday,
   isReservationInput,
   reservationInstant,
   canBook,
   brazilDate,
+  validArrivalTimeAuthorizer,
 } from '@/lib/domain/reservations';
 import { bookingExceptions } from '@/lib/domain/booking-policy';
 import {
@@ -55,6 +57,9 @@ function serializeReservation(document: {
     service: String(data.service ?? ''),
     serviceDate: String(data.serviceDate ?? ''),
     arrivalTime: String(data.arrivalTime ?? ''),
+    arrivalTimeAuthorizedBy: String(
+      data.arrivalTimeException?.authorizedBy ?? '',
+    ),
     notes: String(data.notes ?? ''),
     tableLabel: String(data.tableLabel ?? ''),
     status: String(data.status ?? 'confirmed'),
@@ -160,6 +165,12 @@ export async function POST(request: Request) {
       { status: 403 },
     );
   }
+  if (!staffContext && payload.arrivalTimeAuthorizedBy?.trim()) {
+    return NextResponse.json(
+      { error: 'Horários de exceção precisam ser registrados pela equipe.' },
+      { status: 403 },
+    );
+  }
   if (!database) {
     return NextResponse.json(
       { error: 'Firebase não configurado. A reserva não foi salva.' },
@@ -175,6 +186,7 @@ export async function POST(request: Request) {
         service: payload.service,
         serviceDate: payload.serviceDate,
         arrivalTime: payload.arrivalTime,
+        arrivalTimeAuthorizedBy: payload.arrivalTimeAuthorizedBy?.trim() ?? '',
         partySize: payload.partySize,
         customerName: payload.customerName.trim(),
         whatsapp: normalizedWhatsapp,
@@ -353,14 +365,26 @@ export async function POST(request: Request) {
         payload.service === 'almoco'
           ? settings.lunchArrivalLimit
           : settings.dinnerArrivalLimit;
-      if (!allowedTimes.includes(payload.arrivalTime)) {
+      const exceptionalArrival = arrivalTimeNeedsAuthorization({
+        arrivalTime: payload.arrivalTime,
+        allowedTimes,
+        arrivalLimit,
+        specialTimesConfigured: Boolean(specialDate?.arrivalTimes?.length),
+      }) || Boolean(payload.arrivalTimeAuthorizedBy?.trim());
+      if (exceptionalArrival && !staffContext)
         throw new Error('INVALID_SPECIAL_TIME');
-      }
       if (
-        !specialDate?.arrivalTimes?.length &&
-        payload.arrivalTime > arrivalLimit
+        exceptionalArrival &&
+        !validArrivalTimeAuthorizer(payload.arrivalTimeAuthorizedBy)
       )
-        throw new Error(`ARRIVAL_LIMIT:${arrivalLimit}`);
+        throw new Error('TIME_AUTHORIZER_REQUIRED');
+      const timeException = exceptionalArrival
+        ? {
+            authorizedBy: payload.arrivalTimeAuthorizedBy!.trim(),
+            recordedBy: staffContext!.decodedToken.uid,
+            recordedAt: FieldValue.serverTimestamp(),
+          }
+        : null;
 
       if (duplicateSnapshot.exists) {
         const existingId = String(
@@ -418,6 +442,7 @@ export async function POST(request: Request) {
         service: payload.service,
         serviceDate: payload.serviceDate,
         arrivalTime: payload.arrivalTime,
+        arrivalTimeException: timeException,
         partySize: payload.partySize,
         customerName: payload.customerName.trim(),
         whatsapp: normalizedWhatsapp,
@@ -438,6 +463,12 @@ export async function POST(request: Request) {
         actorId: staffContext?.decodedToken.uid ?? null,
         action: 'reservation_created',
         bookingExceptions: exceptions,
+        arrivalTimeException: exceptionalArrival
+          ? {
+              arrivalTime: payload.arrivalTime,
+              authorizedBy: payload.arrivalTimeAuthorizedBy!.trim(),
+            }
+          : null,
         fromStatus: null,
         toStatus: status,
         createdAt: FieldValue.serverTimestamp(),
@@ -462,6 +493,7 @@ export async function POST(request: Request) {
           service: payload.service,
           serviceDate: payload.serviceDate,
           arrivalTime: payload.arrivalTime,
+          notes: payload.notes?.trim().slice(0, 1000) ?? '',
           partySize: payload.partySize,
           reservationCode: publicReservationCode,
           status,
@@ -512,6 +544,12 @@ export async function POST(request: Request) {
       return NextResponse.json(
         { error: 'O horário escolhido não está disponível nesta data.' },
         { status: 409 },
+      );
+    }
+    if (error instanceof Error && error.message === 'TIME_AUTHORIZER_REQUIRED') {
+      return NextResponse.json(
+        { error: 'Informe o nome de quem autorizou o horário de exceção.' },
+        { status: 400 },
       );
     }
     if (error instanceof Error && error.message.startsWith('ARRIVAL_LIMIT:')) {

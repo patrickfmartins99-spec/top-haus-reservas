@@ -41,6 +41,7 @@ export type MessageData = {
   previous?: Record<string, unknown>;
   lateToleranceMinutes?: number;
   reviewUrl?: string;
+  notes?: string;
   waitMinutes?: number | null;
 };
 export const customerMessageEvents = [
@@ -78,10 +79,13 @@ export function customerMessage(event: string, data: MessageData) {
   const date = data.serviceDate?.split('-').reverse().join('/') ?? '';
   const details = `📅 *${date}* · *${data.service === 'almoco' ? 'Almoço' : 'Rodízio'}*\n🕒 Chegada: *${data.arrivalTime ?? ''}*\n👥 *${data.partySize ?? 1} pessoa(s)*\n🔖 Código: *${data.reservationCode ?? ''}*`;
   const rules = `Tolerância de *${data.lateToleranceMinutes ?? 10} minutos* após o horário combinado. Alterações e cancelamentos pelo site até *24h antes*; depois, fale com a equipe.`;
+  const observation = data.notes?.trim()
+    ? `📝 *Observação recebida:* ${data.notes.trim().slice(0, 1000)}\nNossa equipe já recebeu esse pedido.\n\n`
+    : '';
   if (event === 'reservation_pending_approval')
     return `${hello}\n\nRecebemos sua *solicitação de reserva*! Como o grupo ultrapassa o limite de aprovação automática, nossa equipe vai conferir a disponibilidade. A reserva *ainda não está confirmada*. Avisaremos você assim que a análise terminar. 🤎`;
   if (event === 'reservation_confirmed' || event === 'reservation_approved')
-    return `${hello}\n\n${event === 'reservation_approved' ? '*Sua reserva foi aprovada!*' : '*Sua reserva está confirmada!*'} Vai ser um prazer receber vocês.\n\n${details}\n\n${rules}\n\nAté breve!`;
+    return `${hello}\n\n${event === 'reservation_approved' ? '*Sua reserva foi aprovada!*' : '*Sua reserva está confirmada!*'} Vai ser um prazer receber vocês.\n\n${details}\n\n${observation}${rules}\n\nAté breve!`;
   if (event === 'reservation_cancelled')
     return `${hello}\n\nSua reserva de *${date}* *foi cancelada*. Sentimos muito por não receber vocês desta vez. Se precisar de ajuda, responda esta mensagem. Esperamos vocês em outra oportunidade! 🤎`;
   if (event === 'reservation_updated') {

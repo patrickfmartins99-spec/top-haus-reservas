@@ -542,6 +542,26 @@ test('staff can exceed capacity, customer cannot; real seats and exception are a
   assert.equal(saved.createdBy, 'staff-test');
 });
 
+test('only staff can register an exceptional time with an authorizer and internal audit', async () => {
+  const future = new Date(Date.now() + 3 * 86_400_000);
+  while (reservations.isMonday(reservations.brazilDate(future)))
+    future.setDate(future.getDate() + 1);
+  const serviceDate = reservations.brazilDate(future);
+  const h = harness();
+  const input = { ...sample, serviceDate, arrivalTime: '21:30', partySize: 2 };
+  assert.equal((await h.create(input, false)).status, 409);
+  assert.equal((await h.create(input, true)).status, 400);
+  assert.equal((await h.create({ ...input, arrivalTimeAuthorizedBy: 'Gerente de plantão' }, false)).status, 403);
+  assert.equal((await h.create({ ...input, arrivalTimeAuthorizedBy: 'Gerente de plantão' }, true)).status, 201);
+  const saved = [...h.records.entries()].find(([key]) => key.startsWith('reservations/'))[1];
+  assert.equal(saved.arrivalTime, '21:30');
+  assert.equal(saved.arrivalTimeException.authorizedBy, 'Gerente de plantão');
+  assert.equal(saved.arrivalTimeException.recordedBy, 'staff-test');
+  assert.equal(h.events.length, 1);
+  assert.equal(h.events[0].payload.arrivalTime, '21:30');
+  assert.equal(h.events[0].payload.arrivalTimeAuthorizedBy, undefined);
+});
+
 test('repeating a reservation creation preserves one booking, seat count and notification', async () => {
   const tomorrow = new Date(Date.now() + 3 * 86_400_000);
   while (reservations.isMonday(reservations.brazilDate(tomorrow)))

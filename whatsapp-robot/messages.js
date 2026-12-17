@@ -34,6 +34,13 @@ function reservationDetails(payload) {
   ].join('\n');
 }
 
+function reservationObservation(payload) {
+  const notes = String(payload.notes || '').trim().slice(0, 1000);
+  return notes
+    ? `\n\n📝 *Observação recebida:* ${notes}\nNossa equipe já recebeu esse pedido.`
+    : '';
+}
+
 function changedReservationLines(payload) {
   const previous = payload.previous;
   if (!previous || typeof previous !== 'object') return [];
@@ -65,15 +72,15 @@ function buildMessage(eventType, payload) {
   const name = firstName(payload.customerName);
 
   if (eventType === 'reservation_confirmed') {
-    return `Olá, ${name}! 😊\n\nQue alegria receber sua reserva no Top Haus! Ela já está confirmada.\n\n${reservationDetails(payload)}\n\nSe precisar falar com a nossa equipe, responda esta mensagem. Esperamos você! 🤎`;
+    return `Olá, ${name}! 😊\n\nQue alegria receber sua reserva no Top Haus! Ela já está confirmada.\n\n${reservationDetails(payload)}${reservationObservation(payload)}\n\nSe precisar falar com a nossa equipe, responda esta mensagem. Esperamos você! 🤎`;
   }
 
   if (eventType === 'reservation_pending_approval') {
-    return `Olá, ${name}! 😊\n\nRecebemos sua solicitação de reserva no Top Haus. Como se trata de um grupo maior, nossa equipe fará uma rápida conferência antes da confirmação.\n\n${reservationDetails(payload)}\n\nAssim que a análise terminar, avisaremos você por aqui. 🤎`;
+    return `Olá, ${name}! Aqui é a equipe do Top Haus. 🤎\n\nRecebemos sua *solicitação de reserva*! Como o grupo ultrapassa o limite de aprovação automática, nossa equipe vai conferir a disponibilidade. A reserva *ainda não está confirmada*. Avisaremos você assim que a análise terminar.`;
   }
 
   if (eventType === 'reservation_approved') {
-    return `Olá, ${name}! 🎉\n\nSua solicitação foi aprovada e a reserva no Top Haus está confirmada!\n\n${reservationDetails(payload)}\n\nEstamos preparando tudo para receber você e seu grupo. Até breve! 🤎`;
+    return `Olá, ${name}! 🎉\n\nSua solicitação foi aprovada e a reserva no Top Haus está confirmada!\n\n${reservationDetails(payload)}${reservationObservation(payload)}\n\nEstamos preparando tudo para receber você e seu grupo. Até breve! 🤎`;
   }
 
   if (eventType === 'reservation_cancelled') {

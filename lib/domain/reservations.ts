@@ -17,6 +17,7 @@ export interface CreateReservationInput {
   customerName: string;
   whatsapp: string;
   notes?: string;
+  arrivalTimeAuthorizedBy?: string;
 }
 
 export const CAPACITY_PER_SERVICE = 70;
@@ -75,6 +76,31 @@ export const ALLOWED_TIMES: Record<ServiceType, string[]> = {
   rodizio: ['18:30', '18:45', '19:00'],
 };
 
+export function arrivalTimeNeedsAuthorization({
+  arrivalTime,
+  allowedTimes,
+  arrivalLimit,
+  specialTimesConfigured,
+}: {
+  arrivalTime: string;
+  allowedTimes: string[];
+  arrivalLimit: string;
+  specialTimesConfigured: boolean;
+}) {
+  return (
+    !allowedTimes.includes(arrivalTime) ||
+    (!specialTimesConfigured && arrivalTime > arrivalLimit)
+  );
+}
+
+export function validArrivalTimeAuthorizer(value: unknown): value is string {
+  return (
+    typeof value === 'string' &&
+    value.trim().length >= 2 &&
+    value.trim().length <= 120
+  );
+}
+
 export function isReservationInput(
   value: unknown,
 ): value is CreateReservationInput {
@@ -96,7 +122,9 @@ export function isReservationInput(
     input.customerName.trim().length >= 2 &&
     typeof input.whatsapp === 'string' &&
     input.whatsapp.replace(/\D/g, '').length >= 10 &&
-    (input.notes === undefined || typeof input.notes === 'string')
+    (input.notes === undefined || typeof input.notes === 'string') &&
+    (input.arrivalTimeAuthorizedBy === undefined ||
+      typeof input.arrivalTimeAuthorizedBy === 'string')
   );
 }
 

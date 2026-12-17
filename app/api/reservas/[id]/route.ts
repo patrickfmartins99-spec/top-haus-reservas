@@ -9,10 +9,12 @@ import {
 } from '@/lib/domain/booking-policy';
 import {
   ALLOWED_TIMES,
+  arrivalTimeNeedsAuthorization,
   isMonday,
   isReservationInput,
   reservationInstant,
   canBook,
+  validArrivalTimeAuthorizer,
   type ReservationStatus,
 } from '@/lib/domain/reservations';
 import {
@@ -296,6 +298,7 @@ export async function PATCH(
             service: String(previous.service ?? ''),
             serviceDate: String(previous.serviceDate ?? ''),
             arrivalTime: String(previous.arrivalTime ?? ''),
+            notes: String(previous.notes ?? ''),
             partySize: Number(previous.partySize ?? 0),
             reservationCode: reservationCode(previous, id),
             fromStatus: previousStatus,
@@ -508,13 +511,31 @@ export async function PATCH(
         payload.service === 'almoco'
           ? settings.lunchArrivalLimit
           : settings.dinnerArrivalLimit;
-      if (!allowedTimes.includes(payload.arrivalTime))
-        throw new Error('INVALID_SPECIAL_TIME');
+      const exceptionalArrival =
+        arrivalTimeNeedsAuthorization({
+          arrivalTime: payload.arrivalTime,
+          allowedTimes,
+          arrivalLimit,
+          specialTimesConfigured: Boolean(specialDate?.arrivalTimes?.length),
+        }) || Boolean(payload.arrivalTimeAuthorizedBy?.trim());
       if (
-        !specialDate?.arrivalTimes?.length &&
-        payload.arrivalTime > arrivalLimit
+        exceptionalArrival &&
+        !validArrivalTimeAuthorizer(payload.arrivalTimeAuthorizedBy)
       )
-        throw new Error(`ARRIVAL_LIMIT:${arrivalLimit}`);
+        throw new Error('TIME_AUTHORIZER_REQUIRED');
+      const previousAuthorizer = String(
+        previous.arrivalTimeException?.authorizedBy ?? '',
+      );
+      const authorizer = payload.arrivalTimeAuthorizedBy?.trim() ?? '';
+      const timeException = exceptionalArrival
+        ? scheduleChanged || previousAuthorizer !== authorizer
+          ? {
+              authorizedBy: authorizer,
+              recordedBy: context.decodedToken.uid,
+              recordedAt: FieldValue.serverTimestamp(),
+            }
+          : previous.arrivalTimeException
+        : null;
 
       if (duplicateSnapshot.exists) {
         const duplicateReservationId = String(
@@ -625,6 +646,7 @@ export async function PATCH(
       transaction.update(reservationRef, {
         ...updatedReservation,
         bookingExceptions: exceptions,
+        arrivalTimeException: timeException,
         ...(status === 'cancelled' && outcome
           ? {
               cancellationActorType: 'staff',
@@ -683,9 +705,13 @@ export async function PATCH(
             service: String(previous.service ?? ''),
             serviceDate: String(previous.serviceDate ?? ''),
             arrivalTime: String(previous.arrivalTime ?? ''),
+            arrivalTimeAuthorizedBy: previousAuthorizer,
             notes: String(previous.notes ?? ''),
           },
-          after: updatedReservation,
+          after: {
+            ...updatedReservation,
+            arrivalTimeAuthorizedBy: authorizer,
+          },
           ...(outcome
             ? {
                 reason: outcome.reason,
@@ -808,6 +834,12 @@ export async function PATCH(
       return NextResponse.json(
         { error: 'O horário escolhido não está disponível nesta data.' },
         { status: 409 },
+      );
+    }
+    if (error instanceof Error && error.message === 'TIME_AUTHORIZER_REQUIRED') {
+      return NextResponse.json(
+        { error: 'Informe o nome de quem autorizou o horário de exceção.' },
+        { status: 400 },
       );
     }
     if (error instanceof Error && error.message.startsWith('ARRIVAL_LIMIT:')) {

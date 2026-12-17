@@ -61,6 +61,7 @@ type Reservation = {
   service: string;
   serviceDate: string;
   arrivalTime: string;
+  arrivalTimeAuthorizedBy?: string;
   status: string;
   source: string;
   notes: string;
@@ -163,6 +164,7 @@ export default function ReservationsPage() {
   }
   const [editingReservation, setEditingReservation] =
     useState<Reservation | null>(null);
+  const [editingCustomTime, setEditingCustomTime] = useState(false);
 
   useStaffEntitySync({
     scope: `${currentUser?.uid ?? ''}:${dateFilter}:${targetId}`,
@@ -393,6 +395,9 @@ export default function ReservationsPage() {
       if (!data.reservations[0])
         throw new Error('Esta reserva já foi removida. Atualize a lista.');
       setEditingReservation(data.reservations[0]);
+      setEditingCustomTime(
+        Boolean(data.reservations[0].arrivalTimeAuthorizedBy),
+      );
     } catch (caught) {
       setError(
         caught instanceof Error
@@ -414,11 +419,13 @@ export default function ReservationsPage() {
   }
 
   function changeDraftService(service: string) {
+    setEditingCustomTime(false);
     setEditingReservation((current) =>
       current
         ? {
             ...current,
             service,
+            arrivalTimeAuthorizedBy: '',
             arrivalTime:
               exceptions.find(
                 (item) =>
@@ -431,6 +438,7 @@ export default function ReservationsPage() {
   }
 
   function changeDraftDate(serviceDate: string) {
+    setEditingCustomTime(false);
     setEditingReservation((current) => {
       if (!current) return current;
       const available = exceptions.find(
@@ -441,6 +449,7 @@ export default function ReservationsPage() {
       return {
         ...current,
         serviceDate,
+        arrivalTimeAuthorizedBy: '',
         arrivalTime: nextTimes.includes(current.arrivalTime)
           ? current.arrivalTime
           : nextTimes[0],
@@ -920,32 +929,92 @@ export default function ReservationsPage() {
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="edit-reservation-time">Horário</Label>
-                  <NativeSelect
-                    id="edit-reservation-time"
-                    value={editingReservation.arrivalTime}
-                    onChange={(event) =>
-                      updateDraft('arrivalTime', event.target.value)
-                    }
-                    className="w-full"
-                  >
-                    {(exceptions.find(
-                      (item) =>
-                        item.serviceDate === editingReservation.serviceDate &&
-                        item.service === editingReservation.service,
-                    )?.arrivalTimes.length
-                      ? exceptions.find(
-                          (item) =>
-                            item.serviceDate ===
-                              editingReservation.serviceDate &&
-                            item.service === editingReservation.service,
-                        )!.arrivalTimes
-                      : times[editingReservation.service]
-                    ).map((time) => (
-                      <NativeSelectOption key={time} value={time}>
-                        {time}
-                      </NativeSelectOption>
-                    ))}
-                  </NativeSelect>
+                  {editingCustomTime ? (
+                    <Input
+                      id="edit-reservation-time"
+                      type="time"
+                      value={editingReservation.arrivalTime}
+                      onChange={(event) =>
+                        updateDraft('arrivalTime', event.target.value)
+                      }
+                      required
+                    />
+                  ) : (
+                    <NativeSelect
+                      id="edit-reservation-time"
+                      value={editingReservation.arrivalTime}
+                      onChange={(event) =>
+                        updateDraft('arrivalTime', event.target.value)
+                      }
+                      className="w-full"
+                    >
+                      {(exceptions.find(
+                        (item) =>
+                          item.serviceDate === editingReservation.serviceDate &&
+                          item.service === editingReservation.service,
+                      )?.arrivalTimes.length
+                        ? exceptions.find(
+                            (item) =>
+                              item.serviceDate ===
+                                editingReservation.serviceDate &&
+                              item.service === editingReservation.service,
+                          )!.arrivalTimes
+                        : times[editingReservation.service]
+                      ).map((time) => (
+                        <NativeSelectOption key={time} value={time}>
+                          {time}
+                        </NativeSelectOption>
+                      ))}
+                    </NativeSelect>
+                  )}
+                </div>
+                <div className="space-y-2 rounded-xl border border-[#b99678] bg-[#f7ede3] p-3 sm:col-span-2">
+                  <label className="flex items-center gap-3 text-sm font-bold">
+                    <input
+                      type="checkbox"
+                      checked={editingCustomTime}
+                      onChange={(event) => {
+                        const enabled = event.target.checked;
+                        setEditingCustomTime(enabled);
+                        if (!enabled) {
+                          const special = exceptions.find(
+                            (item) =>
+                              item.serviceDate ===
+                                editingReservation.serviceDate &&
+                              item.service === editingReservation.service,
+                          )?.arrivalTimes;
+                          updateDraft(
+                            'arrivalTime',
+                            special?.[0] ?? times[editingReservation.service][0],
+                          );
+                          updateDraft('arrivalTimeAuthorizedBy', '');
+                        }
+                      }}
+                      className="size-5 accent-[#70442a]"
+                    />
+                    Horário de exceção para esta reserva
+                  </label>
+                  {editingCustomTime ? (
+                    <div className="space-y-2">
+                      <Label htmlFor="edit-time-authorizer">Autorizado por</Label>
+                      <Input
+                        id="edit-time-authorizer"
+                        value={editingReservation.arrivalTimeAuthorizedBy ?? ''}
+                        onChange={(event) =>
+                          updateDraft(
+                            'arrivalTimeAuthorizedBy',
+                            event.target.value,
+                          )
+                        }
+                        minLength={2}
+                        maxLength={120}
+                        required
+                      />
+                      <p className="text-xs text-[#5a493b]">
+                        Nome visível apenas à equipe e registrado na auditoria.
+                      </p>
+                    </div>
+                  ) : null}
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="edit-reservation-party">Pessoas</Label>
@@ -1099,6 +1168,10 @@ export default function ReservationsPage() {
                     }
                     maxLength={1000}
                   />
+                  <p className="text-xs text-black/65">
+                    Esta observação será incluída na confirmação ou aprovação
+                    enviada ao cliente.
+                  </p>
                 </div>
               </div>
               <DialogFooter>

@@ -37,6 +37,9 @@ export default function NewReservationPage() {
   const [serviceDate, setServiceDate] = useState('');
   const [service, setService] = useState<Service>('almoco');
   const [arrivalTime, setArrivalTime] = useState('11:00');
+  const [customTime, setCustomTime] = useState(false);
+  const [exceptionTime, setExceptionTime] = useState('');
+  const [authorizedBy, setAuthorizedBy] = useState('');
   const [partySize, setPartySize] = useState('2');
   const [notes, setNotes] = useState('');
   const [saving, setSaving] = useState(false);
@@ -84,6 +87,7 @@ export default function NewReservationPage() {
 
   function changeService(nextService: Service) {
     setService(nextService);
+    setAuthorizedBy('');
     const specialTimes = exceptions.find(
       (item) =>
         item.serviceDate === serviceDate && item.service === nextService,
@@ -95,6 +99,7 @@ export default function NewReservationPage() {
 
   function changeDate(nextDate: string) {
     setServiceDate(nextDate);
+    setAuthorizedBy('');
     const specialTimes = exceptions.find(
       (item) => item.serviceDate === nextDate && item.service === service,
     )?.arrivalTimes;
@@ -122,7 +127,10 @@ export default function NewReservationPage() {
         whatsapp,
         serviceDate,
         service,
-        arrivalTime,
+        arrivalTime: customTime ? exceptionTime : arrivalTime,
+        ...(customTime
+          ? { arrivalTimeAuthorizedBy: authorizedBy.trim() }
+          : {}),
         partySize: Number(partySize),
         notes,
       };
@@ -192,7 +200,13 @@ export default function NewReservationPage() {
         lugares. Confira o espaço disponível antes de salvar. As exceções ficam
         registradas no histórico com o responsável.
       </p>
-      <form onSubmit={createReservation}>
+      <form
+        onSubmit={createReservation}
+        data-reservation-form="true"
+        onChange={(event) => {
+          event.currentTarget.dataset.dirty = 'true';
+        }}
+      >
         <Card className="bg-white ring-black/7">
           <CardHeader className="border-b border-black/7">
             <CardTitle>Dados do cliente</CardTitle>
@@ -280,6 +294,50 @@ export default function NewReservationPage() {
                 required
               />
             </div>
+            <div className="space-y-4 rounded-xl border border-[#b99678] bg-[#f7ede3] p-4 sm:col-span-2">
+              <label className="flex items-center gap-3 text-sm font-bold text-[#352316]">
+                <input
+                  type="checkbox"
+                  checked={customTime}
+                  onChange={(event) => setCustomTime(event.target.checked)}
+                  className="size-5 accent-[#70442a]"
+                />
+                Horário de exceção para esta reserva
+              </label>
+              {customTime ? (
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div className="space-y-2">
+                    <Label htmlFor="exception-time">Horário autorizado</Label>
+                    <Input
+                      id="exception-time"
+                      type="time"
+                      value={exceptionTime}
+                      onChange={(event) => setExceptionTime(event.target.value)}
+                      required
+                    />
+                    <p className="text-xs text-[#5a493b]">
+                      Use 21:30 para nove e meia da noite. O horário vale só
+                      para esta reserva.
+                    </p>
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="exception-authorizer">Autorizado por</Label>
+                    <Input
+                      id="exception-authorizer"
+                      value={authorizedBy}
+                      onChange={(event) => setAuthorizedBy(event.target.value)}
+                      minLength={2}
+                      maxLength={120}
+                      required
+                      placeholder="Nome de quem autorizou"
+                    />
+                    <p className="text-xs text-[#5a493b]">
+                      Informação interna, registrada na reserva e na auditoria.
+                    </p>
+                  </div>
+                </div>
+              ) : null}
+            </div>
             <div className="space-y-2 sm:col-span-2">
               <Label htmlFor="notes">Observações</Label>
               <Textarea
@@ -289,6 +347,10 @@ export default function NewReservationPage() {
                 maxLength={1000}
                 placeholder="Aniversário, acessibilidade, pedidos especiais..."
               />
+              <p className="text-xs text-black/65">
+                Se preenchida, a observação será enviada ao cliente na
+                confirmação ou aprovação da reserva.
+              </p>
             </div>
             <div className="rounded-xl border border-haus-gold/35 bg-[#f4e7d7] px-4 py-3 text-sm text-black/65 sm:col-span-2">
               <strong>Confirmação:</strong> até {settings.autoApprovalLimit}{' '}

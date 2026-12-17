@@ -555,11 +555,16 @@ export async function PATCH(request: Request) {
           reservation.service === 'almoco'
             ? settings.lunchArrivalLimit
             : settings.dinnerArrivalLimit;
-        if (!allowedTimes.includes(reservation.arrivalTime))
+        const preservesAuthorizedTime =
+          Boolean(fresh.arrivalTimeException?.authorizedBy) &&
+          reservation.serviceDate === fresh.serviceDate &&
+          reservation.service === fresh.service &&
+          reservation.arrivalTime === fresh.arrivalTime;
+        if (!allowedTimes.includes(reservation.arrivalTime) && !preservesAuthorizedTime)
           throw new Error('INVALID_SPECIAL_TIME');
         if (
           !specialDate?.arrivalTimes?.length &&
-          reservation.arrivalTime > arrivalLimit
+          reservation.arrivalTime > arrivalLimit && !preservesAuthorizedTime
         )
           throw new Error(`ARRIVAL_LIMIT:${arrivalLimit}`);
         if (duplicateSnapshot.exists) {
