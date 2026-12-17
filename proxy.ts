@@ -15,6 +15,17 @@ export function proxy(request: NextRequest) {
         : undefined;
   const { pathname } = request.nextUrl;
 
+  if (
+    process.env.NEXT_PUBLIC_TOP_HAUS_UNIT === 'navegantes' &&
+    pathname !== '/entrar/manifest.webmanifest'
+  ) {
+    const staffPage = pathname === '/entrar' || pathname.startsWith('/entrar/') ||
+      pathname === '/painel' || pathname.startsWith('/painel/');
+    return NextResponse.rewrite(
+      new URL(staffPage ? '/manutencao/equipe' : '/manutencao', request.url),
+    );
+  }
+
   if (surface === 'colaborador') {
     if (pathname === '/') {
       return NextResponse.rewrite(new URL('/entrar', request.url));
@@ -32,5 +43,5 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ['/', '/minha-reserva/:path*', '/entrar/:path*', '/painel/:path*'],
+  matcher: ['/', '/cliente/:path*', '/minha-reserva/:path*', '/entrar/:path*', '/painel/:path*', '/avaliar'],
 };
