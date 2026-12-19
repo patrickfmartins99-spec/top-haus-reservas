@@ -3,14 +3,17 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { onAuthStateChanged, type User } from 'firebase/auth';
 import {
+  CalendarDays,
   Check,
   CircleX,
   Clock3,
+  History,
   LoaderCircle,
   MessageCircle,
   Pencil,
   PhoneCall,
   Plus,
+  RefreshCw,
   Save,
   UserRoundX,
   Users,
@@ -65,6 +68,18 @@ type QueueEntry = {
   revision?: number;
   enteredAt: string | null;
   calledAt: string | null;
+  seatedAt?: string | null;
+  removedAt?: string | null;
+  noShowAt?: string | null;
+  exitReasonLabel?: string;
+  exitNote?: string;
+};
+
+type HistorySummary = {
+  groups: number;
+  people: number;
+  called: number;
+  seated: number;
 };
 
 const statusLabel: Record<QueueStatus, string> = {
@@ -84,6 +99,21 @@ function formatPhone(value: string) {
   return value;
 }
 
+function todayInBrazil() {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/Sao_Paulo',
+  }).format(new Date());
+}
+
+function formatTime(value: string | null | undefined) {
+  if (!value) return '—';
+  return new Intl.DateTimeFormat('pt-BR', {
+    hour: '2-digit',
+    minute: '2-digit',
+    timeZone: 'America/Sao_Paulo',
+  }).format(new Date(value));
+}
+
 async function staffRequest(user: User, url: string, init?: RequestInit) {
   const token = await user.getIdToken();
   const headers = new Headers(init?.headers);
@@ -101,6 +131,7 @@ export default function WaitlistPage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const mutationInFlight = useRef(false);
+  const historyRequestVersion = useRef(0);
   const [offlineSavedAt, setOfflineSavedAt] = useState<string | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingEntry, setEditingEntry] = useState<QueueEntry | null>(null);
@@ -110,6 +141,18 @@ export default function WaitlistPage() {
   const [whatsapp, setWhatsapp] = useState('');
   const [partySize, setPartySize] = useState('2');
   const [now, setNow] = useState(() => Date.now());
+  const [showHistory, setShowHistory] = useState(false);
+  const [historyDate, setHistoryDate] = useState(todayInBrazil);
+  const [historyLoadedDate, setHistoryLoadedDate] = useState<string | null>(null);
+  const [historyEntries, setHistoryEntries] = useState<QueueEntry[]>([]);
+  const [historySummary, setHistorySummary] = useState<HistorySummary | null>(null);
+  const [historyCursor, setHistoryCursor] = useState<string | null>(null);
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const [historyLoadingMore, setHistoryLoadingMore] = useState(false);
+  const [historyNeedsRefresh, setHistoryNeedsRefresh] = useState(false);
+  const [historyError, setHistoryError] = useState('');
+  const [historySearch, setHistorySearch] = useState('');
+  const [historyStatus, setHistoryStatus] = useState<QueueStatus | 'all'>('all');
   const [exitAction, setExitAction] = useState<{
     entry: QueueEntry;
     status: 'removed' | 'no_show';
@@ -126,7 +169,7 @@ export default function WaitlistPage() {
       );
       const data = await response.json();
       if (!response.ok) throw new Error('SYNC_FAILED');
-      return () =>
+      return () => {
         setQueue((current) => {
           const next = mergeStaffEntity(
             current,
@@ -139,6 +182,8 @@ export default function WaitlistPage() {
           writeStaffCache('waitlist', next);
           return next;
         });
+        setHistoryNeedsRefresh(true);
+      };
     },
     onError: () =>
       setError(
@@ -154,6 +199,47 @@ export default function WaitlistPage() {
     setQueue(data.entries);
     setOfflineSavedAt(null);
     writeStaffCache('waitlist', data.entries);
+  }, []);
+
+  const loadHistory = useCallback(async (
+    user: User,
+    date: string,
+    cursor?: string,
+  ) => {
+    const requestVersion = cursor
+      ? historyRequestVersion.current
+      : ++historyRequestVersion.current;
+    if (cursor) setHistoryLoadingMore(true);
+    else setHistoryLoading(true);
+    setHistoryError('');
+    try {
+      const query = new URLSearchParams({ data: date });
+      if (cursor) query.set('cursor', cursor);
+      const response = await staffRequest(user, `/api/fila?${query}`);
+      const data = await response.json();
+      if (!response.ok)
+        throw new Error(data.error ?? 'Não foi possível consultar o histórico.');
+      if (requestVersion !== historyRequestVersion.current) return;
+      setHistoryEntries((current) => cursor
+        ? [...current, ...(data.entries as QueueEntry[])]
+        : data.entries as QueueEntry[]);
+      setHistoryCursor(data.nextCursor ?? null);
+      if (!cursor) {
+        setHistorySummary(data.summary as HistorySummary);
+        setHistoryLoadedDate(date);
+        setHistoryNeedsRefresh(false);
+      }
+    } catch (caughtError) {
+      if (requestVersion !== historyRequestVersion.current) return;
+      setHistoryError(caughtError instanceof Error
+        ? caughtError.message
+        : 'Não foi possível consultar o histórico.');
+    } finally {
+      if (requestVersion === historyRequestVersion.current) {
+        setHistoryLoading(false);
+        setHistoryLoadingMore(false);
+      }
+    }
   }, []);
 
   async function refreshEntry(id: string) {
@@ -179,6 +265,7 @@ export default function WaitlistPage() {
       writeStaffCache('waitlist', next);
       return next;
     });
+    setHistoryNeedsRefresh(true);
   }
 
   useEffect(() => {
@@ -340,6 +427,25 @@ export default function WaitlistPage() {
         ),
       )
     : null;
+  const filteredHistory = useMemo(() => {
+    const search = historySearch.trim().toLocaleLowerCase('pt-BR');
+    const digits = historySearch.replace(/\D/g, '');
+    return historyEntries.filter((entry) =>
+      (historyStatus === 'all' || entry.status === historyStatus) &&
+      (!search || entry.customerName.toLocaleLowerCase('pt-BR').includes(search) ||
+        (digits.length > 0 && entry.whatsapp.includes(digits))),
+    );
+  }, [historyEntries, historySearch, historyStatus]);
+
+  function openHistory() {
+    setShowHistory(true);
+    window.requestAnimationFrame(() =>
+      document.getElementById('historico-fila')?.scrollIntoView({ behavior: 'smooth' }),
+    );
+    if (currentUser && !offlineSavedAt && !historyLoading &&
+      historyLoadedDate !== historyDate)
+      void loadHistory(currentUser, historyDate);
+  }
 
   async function updateStatus(
     entry: QueueEntry,
@@ -411,13 +517,22 @@ export default function WaitlistPage() {
             Registre os dados do cliente e acompanhe a ordem de atendimento.
           </p>
         </div>
-        <Button
-          className="h-11 w-full bg-black text-white hover:bg-black/85 sm:w-auto"
-          disabled={Boolean(offlineSavedAt)}
-          onClick={openNewEntry}
-        >
-          <Plus /> Adicionar à fila
-        </Button>
+        <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto">
+          <Button
+            variant="outline"
+            className="h-11 border-black/20 bg-white"
+            onClick={openHistory}
+          >
+            <History /> Histórico
+          </Button>
+          <Button
+            className="h-11 bg-black text-white hover:bg-black/85"
+            disabled={Boolean(offlineSavedAt)}
+            onClick={openNewEntry}
+          >
+            <Plus /> Adicionar à fila
+          </Button>
+        </div>
       </div>
 
       {offlineSavedAt ? (
@@ -599,6 +714,168 @@ export default function WaitlistPage() {
           })}
         </CardContent>
       </Card>
+
+      {showHistory ? (
+        <Card id="historico-fila" className="scroll-mt-24 bg-white shadow-[0_8px_24px_rgba(0,0,0,0.08)] ring-black/10">
+          <CardHeader className="border-b border-black/10">
+            <CardTitle className="flex items-center gap-2 text-xl">
+              <History className="size-5" /> Histórico da fila
+            </CardTitle>
+            <p className="text-sm text-black/70">
+              Consulte quem entrou, foi chamado, sentou ou saiu da fila. O telefone fica disponível para contato.
+            </p>
+          </CardHeader>
+          <CardContent className="space-y-5 pt-5">
+            <div className="grid gap-3 sm:grid-cols-[minmax(0,12rem)_auto] sm:items-end">
+              <div className="space-y-2">
+                <Label htmlFor="history-date">Data de entrada na fila</Label>
+                <Input
+                  id="history-date"
+                  type="date"
+                  value={historyDate}
+                  onChange={(event) => {
+                    historyRequestVersion.current += 1;
+                    setHistoryDate(event.target.value);
+                    setHistoryLoadedDate(null);
+                    setHistoryEntries([]);
+                    setHistorySummary(null);
+                    setHistoryCursor(null);
+                    setHistoryError('');
+                    setHistoryLoading(false);
+                    setHistoryLoadingMore(false);
+                  }}
+                />
+              </div>
+              <Button
+                className="min-h-11 bg-black text-white hover:bg-black/85 sm:w-fit"
+                disabled={!currentUser || Boolean(offlineSavedAt) || historyLoading || !historyDate}
+                onClick={() => currentUser && void loadHistory(currentUser, historyDate)}
+              >
+                {historyLoading ? <LoaderCircle className="animate-spin" /> :
+                  historyLoadedDate === historyDate ? <RefreshCw /> : <CalendarDays />}
+                {historyLoadedDate === historyDate ? 'Atualizar histórico' : 'Consultar histórico'}
+              </Button>
+            </div>
+
+            {offlineSavedAt ? (
+              <p className="rounded-xl bg-[#f4e7d7] p-3 text-sm text-black/75">
+                O histórico precisa de conexão. A fila ativa acima mostra a última cópia deste aparelho.
+              </p>
+            ) : null}
+            {historyNeedsRefresh && historyLoadedDate === historyDate ? (
+              <p className="rounded-xl bg-[#f4e7d7] p-3 text-sm text-black/75">
+                Houve uma alteração na fila. Toque em Atualizar histórico para conferir os números.
+              </p>
+            ) : null}
+            {historyError ? <p role="alert" className="text-sm font-medium text-destructive">{historyError}</p> : null}
+
+            {historySummary && historyLoadedDate === historyDate ? (
+              <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
+                {[
+                  ['Grupos que entraram', historySummary.groups],
+                  ['Pessoas no total', historySummary.people],
+                  ['Grupos chamados', historySummary.called],
+                  ['Grupos atendidos', historySummary.seated],
+                ].map(([label, value]) => (
+                  <div key={label} className="rounded-xl border border-black/10 bg-[#f7f3ef] p-3">
+                    <p className="text-xs font-semibold text-black/70 sm:text-sm">{label}</p>
+                    <p className="mt-1 text-2xl font-extrabold">{value}</p>
+                  </div>
+                ))}
+              </div>
+            ) : null}
+            {!historySummary && historyLoadedDate === historyDate ? (
+              <p className="rounded-xl bg-[#f4e7d7] p-3 text-sm text-black/75">
+                Os totais não estão disponíveis agora. Os registros encontrados continuam abaixo.
+              </p>
+            ) : null}
+
+            {historyLoadedDate === historyDate ? (
+              <>
+                <div className="grid gap-2 sm:grid-cols-[1fr_12rem]">
+                  <Input
+                    aria-label="Buscar cliente no histórico carregado"
+                    placeholder="Buscar nome ou telefone carregado"
+                    value={historySearch}
+                    onChange={(event) => setHistorySearch(event.target.value)}
+                  />
+                  <select
+                    aria-label="Filtrar situação no histórico"
+                    className="h-10 rounded-md border border-black/20 bg-white px-3 text-sm"
+                    value={historyStatus}
+                    onChange={(event) => setHistoryStatus(event.target.value as QueueStatus | 'all')}
+                  >
+                    <option value="all">Todas as situações</option>
+                    <option value="seated">Atendidos</option>
+                    <option value="called">Chamados</option>
+                    <option value="waiting">Aguardando</option>
+                    <option value="removed">Saíram da fila</option>
+                    <option value="no_show">No show</option>
+                  </select>
+                </div>
+                <p className="text-xs text-black/65">
+                  Mostrando {historyEntries.length} registro(s), dos mais recentes aos mais antigos.
+                  {historyCursor ? ' Carregue mais para consultar os anteriores.' : ''}
+                </p>
+                {filteredHistory.length === 0 ? (
+                  <p className="rounded-xl border border-black/10 p-6 text-center text-sm text-black/65">
+                    Nenhum cliente encontrado nesta data ou filtro.
+                  </p>
+                ) : (
+                  <div className="space-y-3">
+                    {filteredHistory.map((entry) => {
+                      const phone = entry.whatsapp.replace(/\D/g, '');
+                      const whatsappNumber = phone.startsWith('55') ? phone : `55${phone}`;
+                      return (
+                        <article key={entry.id} className="rounded-xl border border-black/15 bg-white p-4 shadow-[0_4px_14px_rgba(0,0,0,0.07)]">
+                          <div className="flex flex-wrap items-start justify-between gap-2">
+                            <div>
+                              <p className="font-bold text-black">{entry.customerName}</p>
+                              <p className="text-sm font-medium text-black/75">{entry.partySize} pessoa(s) · {formatPhone(entry.whatsapp)}</p>
+                            </div>
+                            <Badge className="bg-[#e7e1db] text-[#4f3528]">{statusLabel[entry.status]}</Badge>
+                          </div>
+                          <p className="mt-3 text-sm text-black/75">
+                            Entrou {formatTime(entry.enteredAt)}
+                            {entry.calledAt ? ` · Chamado ${formatTime(entry.calledAt)}` : ''}
+                            {entry.seatedAt ? ` · Atendido ${formatTime(entry.seatedAt)}` : ''}
+                            {entry.removedAt ? ` · Saiu ${formatTime(entry.removedAt)}` : ''}
+                            {entry.noShowAt ? ` · No show ${formatTime(entry.noShowAt)}` : ''}
+                          </p>
+                          {entry.exitReasonLabel ? (
+                            <p className="mt-2 text-sm text-black/75">Motivo: {entry.exitReasonLabel}{entry.exitNote ? ` · ${entry.exitNote}` : ''}</p>
+                          ) : null}
+                          <div className="mt-3 flex flex-wrap gap-2">
+                            <a className={buttonVariants({ variant: 'outline', className: 'min-h-10 border-black/20' })} href={`tel:+${whatsappNumber}`}>
+                              <PhoneCall className="size-4" /> Ligar
+                            </a>
+                            <a className={buttonVariants({ variant: 'outline', className: 'min-h-10 border-black/20' })} href={`https://wa.me/${whatsappNumber}`} target="_blank" rel="noreferrer">
+                              <MessageCircle className="size-4" /> WhatsApp
+                            </a>
+                          </div>
+                        </article>
+                      );
+                    })}
+                  </div>
+                )}
+                {historyCursor ? (
+                  <Button
+                    variant="outline"
+                    className="min-h-11 w-full"
+                    disabled={historyLoadingMore || !currentUser || Boolean(offlineSavedAt)}
+                    onClick={() => currentUser && void loadHistory(currentUser, historyDate, historyCursor)}
+                  >
+                    {historyLoadingMore ? <LoaderCircle className="animate-spin" /> : null}
+                    Carregar registros anteriores
+                  </Button>
+                ) : null}
+              </>
+            ) : !historyLoading ? (
+              <p className="text-sm text-black/65">Selecione a data e toque em Consultar histórico.</p>
+            ) : null}
+          </CardContent>
+        </Card>
+      ) : null}
 
       <p className="text-xs leading-5 text-black/65">
         O aviso de chamada fica pronto em Mensagens. A entrada na fila e a chegada não geram mensagem.
