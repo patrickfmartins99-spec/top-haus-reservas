@@ -1,5 +1,4 @@
 import {
-  AggregateField,
   FieldValue,
   Timestamp,
   type DocumentSnapshot,
@@ -115,10 +114,7 @@ export async function GET(request: Request) {
 
       const [pageResult, totalsResult, calledResult, seatedResult] = await Promise.allSettled([
         pageQuery.limit(HISTORY_PAGE_SIZE + 1).get(),
-        cursorId ? Promise.resolve(null) : dayQuery.aggregate({
-          groups: AggregateField.count(),
-          people: AggregateField.sum('partySize'),
-        }).get(),
+        cursorId ? Promise.resolve(null) : dayQuery.count().get(),
         cursorId ? Promise.resolve(null) : collection
           .where('calledAt', '>=', start)
           .where('calledAt', '<', end)
@@ -136,8 +132,11 @@ export async function GET(request: Request) {
         calledResult.status === 'fulfilled' && calledResult.value &&
         seatedResult.status === 'fulfilled' && seatedResult.value
         ? {
-            groups: Number(totalsResult.value.data().groups ?? 0),
-            people: Number(totalsResult.value.data().people ?? 0),
+            groups: Number(totalsResult.value.data().count ?? 0),
+            people: hasMore ? null : documents.reduce(
+              (sum, document) => sum + Number(document.data().partySize ?? 0),
+              0,
+            ),
             called: Number(calledResult.value.data().count ?? 0),
             seated: Number(seatedResult.value.data().count ?? 0),
           }

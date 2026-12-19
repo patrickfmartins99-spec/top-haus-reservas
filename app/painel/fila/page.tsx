@@ -77,7 +77,7 @@ type QueueEntry = {
 
 type HistorySummary = {
   groups: number;
-  people: number;
+  people: number | null;
   called: number;
   seated: number;
 };
@@ -91,7 +91,9 @@ const statusLabel: Record<QueueStatus, string> = {
 };
 
 function formatPhone(value: string) {
-  const digits = value.replace(/\D/g, '');
+  const raw = value.replace(/\D/g, '');
+  const digits = raw.startsWith('55') && [12, 13].includes(raw.length)
+    ? raw.slice(2) : raw;
   if (digits.length === 11)
     return `(${digits.slice(0, 2)}) ${digits.slice(2, 7)}-${digits.slice(7)}`;
   if (digits.length === 10)
@@ -773,7 +775,8 @@ export default function WaitlistPage() {
               <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
                 {[
                   ['Grupos que entraram', historySummary.groups],
-                  ['Pessoas no total', historySummary.people],
+                  ['Pessoas no total', historySummary.people ??
+                    (historyCursor ? '—' : historyEntries.reduce((sum, entry) => sum + entry.partySize, 0))],
                   ['Grupos chamados', historySummary.called],
                   ['Grupos atendidos', historySummary.seated],
                 ].map(([label, value]) => (
@@ -783,6 +786,11 @@ export default function WaitlistPage() {
                   </div>
                 ))}
               </div>
+            ) : null}
+            {historySummary && historyCursor ? (
+              <p className="text-xs text-black/65">
+                Para ver o total de pessoas, carregue os registros anteriores. Os outros números já consideram o dia inteiro.
+              </p>
             ) : null}
             {!historySummary && historyLoadedDate === historyDate ? (
               <p className="rounded-xl bg-[#f4e7d7] p-3 text-sm text-black/75">
@@ -825,7 +833,10 @@ export default function WaitlistPage() {
                   <div className="space-y-3">
                     {filteredHistory.map((entry) => {
                       const phone = entry.whatsapp.replace(/\D/g, '');
-                      const whatsappNumber = phone.startsWith('55') ? phone : `55${phone}`;
+                      const nationalPhone = phone.startsWith('55') && [12, 13].includes(phone.length)
+                        ? phone.slice(2) : phone;
+                      const validPhone = [10, 11].includes(nationalPhone.length);
+                      const whatsappNumber = `55${nationalPhone}`;
                       return (
                         <article key={entry.id} className="rounded-xl border border-black/15 bg-white p-4 shadow-[0_4px_14px_rgba(0,0,0,0.07)]">
                           <div className="flex flex-wrap items-start justify-between gap-2">
@@ -845,14 +856,20 @@ export default function WaitlistPage() {
                           {entry.exitReasonLabel ? (
                             <p className="mt-2 text-sm text-black/75">Motivo: {entry.exitReasonLabel}{entry.exitNote ? ` · ${entry.exitNote}` : ''}</p>
                           ) : null}
-                          <div className="mt-3 flex flex-wrap gap-2">
-                            <a className={buttonVariants({ variant: 'outline', className: 'min-h-10 border-black/20' })} href={`tel:+${whatsappNumber}`}>
-                              <PhoneCall className="size-4" /> Ligar
-                            </a>
-                            <a className={buttonVariants({ variant: 'outline', className: 'min-h-10 border-black/20' })} href={`https://wa.me/${whatsappNumber}`} target="_blank" rel="noreferrer">
-                              <MessageCircle className="size-4" /> WhatsApp
-                            </a>
-                          </div>
+                          {validPhone ? (
+                            <div className="mt-3 flex flex-wrap gap-2">
+                              <a className={buttonVariants({ variant: 'outline', className: 'min-h-10 border-black/20' })} href={`tel:+${whatsappNumber}`}>
+                                <PhoneCall className="size-4" /> Ligar
+                              </a>
+                              <a className={buttonVariants({ variant: 'outline', className: 'min-h-10 border-black/20' })} href={`https://wa.me/${whatsappNumber}`} target="_blank" rel="noreferrer">
+                                <MessageCircle className="size-4" /> WhatsApp
+                              </a>
+                            </div>
+                          ) : (
+                            <p className="mt-3 text-xs font-medium text-amber-800">
+                              Confira o telefone cadastrado antes de entrar em contato.
+                            </p>
+                          )}
                         </article>
                       );
                     })}
