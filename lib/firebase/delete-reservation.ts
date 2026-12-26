@@ -1,10 +1,6 @@
 import 'server-only';
 import { FieldValue, type Firestore } from 'firebase-admin/firestore';
 import {
-  CANCELLATION_HOURS,
-  reservationInstant,
-} from '@/lib/domain/reservations';
-import {
   outcomeReason,
   RESERVATION_CANCELLATION_REASONS,
 } from '@/lib/domain/service-outcomes';
@@ -38,15 +34,7 @@ export async function deleteReservation(
       throw new Error('NOT_FOUND');
     if (data.deletedAt) return;
     if (actor.type === 'customer') {
-      if (
-        ['seated', 'completed', 'no_show'].includes(data.status) ||
-        reservationInstant({
-          serviceDate: data.serviceDate,
-          arrivalTime: data.arrivalTime,
-        }).getTime() -
-          Date.now() <
-          CANCELLATION_HOURS * 3_600_000
-      )
+      if (['seated', 'completed', 'no_show'].includes(data.status))
         throw new Error('DEADLINE');
     }
     const capacityRef = database

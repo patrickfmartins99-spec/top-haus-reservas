@@ -5,8 +5,6 @@ import { after, NextResponse } from 'next/server';
 import { getOperationalSettings } from '@/lib/domain/operational-settings';
 import {
   ALLOWED_TIMES,
-  canBook,
-  CANCELLATION_HOURS,
   isMonday,
   isReservationInput,
   reservationInstant,
@@ -60,20 +58,11 @@ function text(value: unknown, fallback = '') {
 function serializeReservation(
   id: string,
   data: Record<string, unknown>,
-  minAdvanceHours: number,
   lateToleranceMinutes: number,
   restaurantWhatsapp: string,
 ) {
-  const instant = reservationInstant({
-    serviceDate: text(data.serviceDate),
-    arrivalTime: text(data.arrivalTime),
-  });
-  const deadline = new Date(
-    instant.getTime() - minAdvanceHours * 60 * 60 * 1000,
-  );
   const status = text(data.status, 'confirmed');
   const canModify =
-    deadline.getTime() >= Date.now() &&
     !['cancelled', 'completed', 'no_show', 'seated'].includes(status);
   return {
     id: reservationCode(data, id),
@@ -87,10 +76,8 @@ function serializeReservation(
     notes: text(data.notes),
     status,
     canModify,
-    canDelete:
-      deadline.getTime() >= Date.now() &&
-      !['completed', 'no_show', 'seated'].includes(status),
-    modifyDeadline: deadline.toISOString(),
+    canDelete: !['completed', 'no_show', 'seated'].includes(status),
+    modifyDeadline: null,
     lateToleranceMinutes,
     restaurantWhatsapp,
   };
@@ -206,7 +193,6 @@ export async function POST(request: Request) {
           serializeReservation(
             reference.id,
             data,
-            CANCELLATION_HOURS,
             settings.lateToleranceMinutes,
             settings.restaurantWhatsapp,
           ),
@@ -222,7 +208,6 @@ export async function POST(request: Request) {
       reservation: serializeReservation(
         result.reference.id,
         result.data,
-        CANCELLATION_HOURS,
         settings.lateToleranceMinutes,
         settings.restaurantWhatsapp,
       ),
@@ -252,25 +237,6 @@ export async function PATCH(request: Request) {
   const currentStatus = String(
     current.status ?? 'confirmed',
   ) as ReservationStatus;
-  const currentInstant = reservationInstant({
-    serviceDate: String(current.serviceDate ?? ''),
-    arrivalTime: String(current.arrivalTime ?? ''),
-  });
-  const outsideDeadline =
-    currentInstant.getTime() - Date.now() >=
-    CANCELLATION_HOURS * 60 * 60 * 1000;
-
-  if ((action === 'cancel' || action === 'update') && !outsideDeadline) {
-    return NextResponse.json(
-      {
-        error:
-          'Alterações pelo site encerram 24 horas antes. Fale com a equipe pelo WhatsApp.',
-        manualContactRequired: true,
-        restaurantWhatsapp: settings.restaurantWhatsapp,
-      },
-      { status: 409 },
-    );
-  }
   if (['cancelled', 'completed', 'no_show', 'seated'].includes(currentStatus)) {
     return NextResponse.json(
       { error: 'Esta reserva não aceita mais alterações.' },
@@ -348,12 +314,7 @@ export async function PATCH(request: Request) {
           digits(freshData.whatsapp) !== digits(payload?.whatsapp) ||
           ['cancelled', 'completed', 'no_show', 'seated'].includes(
             freshStatus,
-          ) ||
-          reservationInstant(
-            freshData as { serviceDate: string; arrivalTime: string },
-          ).getTime() -
-            Date.now() <
-            CANCELLATION_HOURS * 3_600_000
+          )
         )
           throw new Error('LOCKED');
         const capacityRef = result.database
@@ -440,14 +401,13 @@ export async function PATCH(request: Request) {
         { status: 400 },
       );
     const nextInstant = reservationInstant(reservation);
-    if (!canBook(reservation, settings.minAdvanceHours))
+    if (
+      (reservation.serviceDate !== current.serviceDate ||
+        reservation.arrivalTime !== current.arrivalTime) &&
+      nextInstant.getTime() < Date.now()
+    )
       return NextResponse.json(
-        {
-          error:
-            reservation.service === 'rodizio'
-              ? 'As reservas para o rodízio encerram às 18h do dia da visita.'
-              : `O almoço exige ${settings.minAdvanceHours} horas de antecedência.`,
-        },
+        { error: 'Escolha um horário futuro para a nova data da reserva.' },
         { status: 400 },
       );
     const latest = new Date();
@@ -511,12 +471,7 @@ export async function PATCH(request: Request) {
           digits(fresh.whatsapp) !== digits(payload?.whatsapp) ||
           ['cancelled', 'completed', 'no_show', 'seated'].includes(
             freshStatus,
-          ) ||
-          reservationInstant(
-            fresh as { serviceDate: string; arrivalTime: string },
-          ).getTime() -
-            Date.now() <
-            CANCELLATION_HOURS * 3_600_000
+          )
         )
           throw new Error('LOCKED');
         const previousKey = `${fresh.serviceDate}_${fresh.service}`;
@@ -732,7 +687,7 @@ export async function PATCH(request: Request) {
     } catch (error) {
       if (error instanceof Error && error.message === 'CAPACITY_EXCEEDED')
         return NextResponse.json(
-          { error: 'A cota de reservas deste serviço está completa.' },
+          { error: 'Reservas esgotadas. Verifique a possibilidade de reservar diretamente com a equipe.' },
           { status: 409 },
         );
       if (error instanceof Error && error.message === 'CLOSED_DATE')
@@ -788,7 +743,6 @@ export async function PATCH(request: Request) {
     reservation: serializeReservation(
       result.reference.id,
       updatedSnapshot.data() ?? {},
-      CANCELLATION_HOURS,
       settings.lateToleranceMinutes,
       settings.restaurantWhatsapp,
     ),
@@ -814,7 +768,7 @@ export async function DELETE(request: Request) {
       return NextResponse.json(
         {
           error:
-            'A exclusão pelo site encerra 24 horas antes. Fale com a equipe pelo WhatsApp.',
+            'Esta reserva não aceita mais alterações. Fale com a equipe pelo WhatsApp.',
         },
         { status: 409 },
       );

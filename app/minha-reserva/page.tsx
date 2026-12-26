@@ -50,7 +50,7 @@ type Reservation = {
   status: string;
   canModify: boolean;
   canDelete: boolean;
-  modifyDeadline: string;
+  modifyDeadline: string | null;
   lateToleranceMinutes: number;
   restaurantWhatsapp: string;
 };
@@ -464,7 +464,7 @@ export default function MinhaReservaPage() {
                       variant="outline"
                       className="h-11"
                     >
-                      Prazo de alteração encerrado
+                      Esta reserva não aceita mais alterações
                     </Button>
                   )}
                 </div>

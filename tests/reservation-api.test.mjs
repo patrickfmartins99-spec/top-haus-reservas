@@ -193,6 +193,8 @@ function harness(initial = {}) {
   const create = route('../app/api/reservas/route.ts');
   const waitlist = route('../app/api/fila/route.ts');
   const waitlistUpdate = route('../app/api/fila/[id]/route.ts');
+  const availability = route('../app/api/disponibilidade/route.ts');
+  const customer = route('../app/api/minha-reserva/route.ts');
   function request(body, staff = true) {
     return new Request('https://test.invalid/api/reservas', {
       method: 'POST',
@@ -208,6 +210,11 @@ function harness(initial = {}) {
     reads,
     events,
     settings,
+    availability: (date, service, partySize) => availability.GET(
+      new Request(`https://test.invalid/api/disponibilidade?data=${date}&servico=${service}&pessoas=${partySize}`),
+    ),
+    customerLookup: (body) => customer.POST(request(body, false)),
+    customerChange: (body) => customer.PATCH(request(body, false)),
     updateQueue: (body, staff = true) =>
       waitlistUpdate.PATCH(request(body, staff), {
         params: Promise.resolve({ id: 'q1' }),
@@ -681,4 +688,59 @@ test('full edit rejects a stale version instead of overwriting a colleague', asy
   assert.equal(response.status, 409);
   assert.equal(h.events.length, 0);
   assert.equal(h.records.get('reservations/r1').status, 'pending_approval');
+});
+
+test('customer checks remaining seats before entering personal details', async () => {
+  const date = '2027-01-12';
+  const h = harness({
+    [`serviceCapacity/${date}_rodizio`]: { heldSeats: 68 },
+  });
+  assert.deepEqual(await (await h.availability(date, 'rodizio', 2)).json(), { available: true });
+  assert.deepEqual(await (await h.availability(date, 'rodizio', 3)).json(), { available: false });
+  assert.equal(h.reads.filter((path) => path === `serviceCapacity/${date}_rodizio`).length, 2);
+});
+
+test('availability respects a date-specific capacity limit', async () => {
+  const date = '2027-01-13';
+  const h = harness({
+    [`serviceCapacity/${date}_almoco`]: { heldSeats: 39 },
+    [`specialDates/${date}_almoco`]: { capacityLimit: 40 },
+  });
+  assert.deepEqual(await (await h.availability(date, 'almoco', 1)).json(), { available: true });
+  assert.deepEqual(await (await h.availability(date, 'almoco', 2)).json(), { available: false });
+});
+
+test('customer can inspect and cancel an active reservation after the former 24-hour deadline', async () => {
+  const h = harness({
+    'reservations/r1': {
+      ...sample,
+      status: 'confirmed',
+      serviceDate: '2026-10-20',
+      partySize: 2,
+    },
+    'serviceCapacity/2026-10-20_rodizio': { heldSeats: 2 },
+  });
+  const lookup = await h.customerLookup({ code: 'r1', whatsapp: sample.whatsapp });
+  assert.equal(lookup.status, 200);
+  assert.equal((await lookup.json()).reservation.canModify, true);
+  const cancelled = await h.customerChange({ code: 'r1', whatsapp: sample.whatsapp, action: 'cancel' });
+  assert.equal(cancelled.status, 200);
+  assert.equal(h.records.get('reservations/r1').status, 'cancelled');
+  assert.equal(h.records.get('serviceCapacity/2026-10-20_rodizio').heldSeats, 0);
+});
+
+test('customer can edit notes on an active reservation after the former 24-hour deadline', async () => {
+  const booking = { ...sample, status: 'confirmed', partySize: 2 };
+  const h = harness({
+    'reservations/r1': booking,
+    'serviceCapacity/2026-10-20_rodizio': { heldSeats: 2 },
+  });
+  const response = await h.customerChange({
+    code: 'r1',
+    whatsapp: booking.whatsapp,
+    action: 'update',
+    reservation: { ...booking, notes: 'Aniversário' },
+  });
+  assert.equal(response.status, 200);
+  assert.equal(h.records.get('reservations/r1').notes, 'Aniversário');
 });

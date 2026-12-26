@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
   CalendarDays,
@@ -76,6 +76,7 @@ export default function Home() {
   const [whatsapp, setWhatsapp] = useState('');
   const [notes, setNotes] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [checkingCapacity, setCheckingCapacity] = useState(false);
   const [result, setResult] = useState<{
     reservationCode: string;
     status: string;
@@ -85,6 +86,9 @@ export default function Home() {
     DEFAULT_OPERATIONAL_SETTINGS,
   );
   const [exceptions, setExceptions] = useState<SpecialDateException[]>([]);
+  const currentSelection = `${service}|${date}|${time}|${partySize}`;
+  const selectionRef = useRef(currentSelection);
+  selectionRef.current = currentSelection;
 
   useEffect(() => {
     fetch('/api/configuracoes/publicas')
@@ -175,6 +179,7 @@ export default function Home() {
       notes: notes.trim().slice(0, 1000),
     };
     if (!checked) {
+      const checkedSelection = currentSelection;
       const deadlineValid = canBook(
         { service, serviceDate: date, arrivalTime: time },
         settings.minAdvanceHours,
@@ -190,6 +195,24 @@ export default function Home() {
               : `O almoço exige ${settings.minAdvanceHours} horas de antecedência.`),
         );
         return;
+      }
+      setCheckingCapacity(true);
+      setError('');
+      try {
+        const params = new URLSearchParams({ data: date, servico: service, pessoas: String(partySize) });
+        const response = await fetch(`/api/disponibilidade?${params}`, { cache: 'no-store' });
+        const availability = await response.json();
+        if (!response.ok) throw new Error(availability.error ?? 'Não foi possível consultar as vagas.');
+        if (!availability.available) {
+          setError('Reservas esgotadas. Verifique a possibilidade de reservar diretamente com a equipe.');
+          return;
+        }
+        if (selectionRef.current !== checkedSelection) return;
+      } catch (caughtError) {
+        setError(caughtError instanceof Error ? caughtError.message : 'Não foi possível consultar as vagas.');
+        return;
+      } finally {
+        setCheckingCapacity(false);
       }
       setChecked(true);
       return;
@@ -567,13 +590,15 @@ export default function Home() {
                   <Button
                     type="submit"
                     size="lg"
-                    disabled={!date || submitting || Boolean(unavailableReason)}
+                    disabled={!date || submitting || checkingCapacity || Boolean(unavailableReason)}
                     className="h-12 w-full rounded-xl bg-haus-terracotta text-base font-bold text-white hover:bg-haus-terracotta/90"
                   >
-                    {submitting && (
+                    {(submitting || checkingCapacity) && (
                       <LoaderCircle className="size-5 animate-spin" />
                     )}
-                    {checked
+                    {checkingCapacity
+                      ? 'Consultando vagas'
+                      : checked
                       ? partySize <= settings.autoApprovalLimit
                         ? 'Confirmar reserva'
                         : 'Enviar para aprovação'

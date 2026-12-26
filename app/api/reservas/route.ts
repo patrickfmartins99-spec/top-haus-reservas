@@ -524,7 +524,7 @@ export async function POST(request: Request) {
     if (error instanceof Error && error.message === 'CAPACITY_EXCEEDED') {
       return NextResponse.json(
         {
-          error: 'A cota de reservas deste serviço está completa.',
+          error: 'Reservas esgotadas. Verifique a possibilidade de reservar diretamente com a equipe.',
           waitlistAvailable: true,
         },
         { status: 409 },
