@@ -19,6 +19,13 @@ export function proxy(request: NextRequest) {
     process.env.NEXT_PUBLIC_TOP_HAUS_UNIT === 'navegantes' &&
     pathname !== '/entrar/manifest.webmanifest'
   ) {
+    if (pathname === '/api/status') return NextResponse.next();
+    if (pathname.startsWith('/api/')) {
+      return NextResponse.json(
+        { error: 'O sistema de reservas de Navegantes está em manutenção.' },
+        { status: 503, headers: { 'Cache-Control': 'no-store' } },
+      );
+    }
     const staffPage = pathname === '/entrar' || pathname.startsWith('/entrar/') ||
       pathname === '/painel' || pathname.startsWith('/painel/');
     return NextResponse.rewrite(
@@ -43,5 +50,5 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ['/', '/cliente/:path*', '/minha-reserva/:path*', '/entrar/:path*', '/painel/:path*', '/avaliar'],
+  matcher: ['/', '/cliente/:path*', '/minha-reserva/:path*', '/entrar/:path*', '/painel/:path*', '/avaliar', '/api/:path*'],
 };
