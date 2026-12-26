@@ -1,3 +1,6 @@
+'use client';
+
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { ArrowRight, MapPin } from 'lucide-react';
 
@@ -9,6 +12,39 @@ const units = ['Piçarras', 'Navegantes'] as const;
 
 export function UnitSelection({ staff = false }: { staff?: boolean }) {
   const destination = staff ? '/entrar/acesso' : '/cliente';
+  const preferenceKey = `tophaus.reservas.unidade.${staff ? 'equipe' : 'cliente'}`;
+  const [ready, setReady] = useState(false);
+
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get('trocar') === '1') {
+      setReady(true);
+      return;
+    }
+    let preferred: string | null = null;
+    try {
+      preferred = window.localStorage.getItem(preferenceKey);
+    } catch {
+      // O navegador pode bloquear o armazenamento local.
+    }
+    if (preferred === currentUnit) {
+      window.location.replace(destination);
+    } else if (preferred && preferred === (currentUnit === 'Piçarras' ? 'Navegantes' : 'Piçarras') && otherUnitUrl) {
+      window.location.replace(`${otherUnitUrl}${destination}`);
+    } else {
+      setReady(true);
+    }
+  }, [destination, preferenceKey]);
+
+  function remember(unit: string) {
+    try {
+      window.localStorage.setItem(preferenceKey, unit);
+    } catch {
+      // A escolha continua funcionando sem armazenamento local.
+    }
+  }
+
+  if (!ready)
+    return <main className="grid min-h-screen place-items-center bg-[#f4efe9] text-sm font-semibold text-[#3f281c]">Abrindo sua unidade...</main>;
 
   return (
     <main className="min-h-screen bg-[#f4efe9] text-[#211811]">
@@ -69,6 +105,7 @@ export function UnitSelection({ staff = false }: { staff?: boolean }) {
                 key={unit}
                 href={href}
                 prefetch={false}
+                onClick={() => remember(unit)}
                 className="flex min-h-58 flex-col rounded-2xl border border-[#d4bda9] bg-white p-6 shadow-[0_10px_25px_rgba(35,22,12,0.08)] transition hover:border-[#78513a] hover:shadow-[0_14px_28px_rgba(35,22,12,0.14)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black"
               >
                 {content}
@@ -100,3 +137,4 @@ export function UnitSelection({ staff = false }: { staff?: boolean }) {
     </main>
   );
 }
+
