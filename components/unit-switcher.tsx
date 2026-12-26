@@ -1,9 +1,21 @@
 'use client';
 
+import { useEffect } from 'react';
 import { currentUnit } from '@/lib/domain/unit';
 
 export function UnitSwitcher({ staff = false }: { staff?: boolean }) {
-  const selectionUrl = staff ? '/entrar' : '/';
+  const selectionUrl = staff ? '/entrar?trocar=1' : '/?trocar=1';
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(
+        `tophaus.reservas.unidade.${staff ? 'equipe' : 'cliente'}`,
+        currentUnit,
+      );
+    } catch {
+      // O painel segue disponível mesmo com armazenamento local bloqueado.
+    }
+  }, [staff]);
 
   function confirmChange(event: React.MouseEvent<HTMLAnchorElement>) {
     const unsaved = document.querySelector(
@@ -34,3 +46,4 @@ export function UnitSwitcher({ staff = false }: { staff?: boolean }) {
     </div>
   );
 }
+
