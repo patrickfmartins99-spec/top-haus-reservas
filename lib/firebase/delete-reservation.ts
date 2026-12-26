@@ -30,7 +30,8 @@ export async function deleteReservation(
     const snapshot = await tx.get(ref);
     if (!snapshot.exists) throw new Error('NOT_FOUND');
     const data = snapshot.data()!;
-    if (actor.type === 'customer' && data.whatsapp !== actor.whatsapp)
+    const localPhone = (value: unknown) => String(value ?? '').replace(/\D/g, '').replace(/^55(?=\d{10,11}$)/, '');
+    if (actor.type === 'customer' && localPhone(data.whatsapp) !== localPhone(actor.whatsapp))
       throw new Error('NOT_FOUND');
     if (data.deletedAt) return;
     if (actor.type === 'customer') {

@@ -78,7 +78,7 @@ export function customerMessage(event: string, data: MessageData) {
   const hello = `Olá, ${name}!${intro}`;
   const date = data.serviceDate?.split('-').reverse().join('/') ?? '';
   const details = `📅 *${date}* · *${data.service === 'almoco' ? 'Almoço' : 'Rodízio'}*\n🕒 Chegada: *${data.arrivalTime ?? ''}*\n👥 *${data.partySize ?? 1} pessoa(s)*\n🔖 Código: *${data.reservationCode ?? ''}*`;
-  const rules = `Tolerância de *${data.lateToleranceMinutes ?? 10} minutos* após o horário combinado. Alterações e cancelamentos pelo site até *24h antes*; depois, fale com a equipe.`;
+  const rules = `Tolerância de *${data.lateToleranceMinutes ?? 10} minutos* após o horário combinado. Você pode alterar ou cancelar sua reserva pelo site enquanto ela estiver ativa.`;
   const observation = data.notes?.trim()
     ? `📝 *Observação recebida:* ${data.notes.trim().slice(0, 1000)}\nNossa equipe já recebeu esse pedido.\n\n`
     : '';
