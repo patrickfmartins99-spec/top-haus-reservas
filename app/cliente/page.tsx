@@ -20,7 +20,10 @@ import {
   minimumBookingDate,
   brazilDate,
   canBook,
+  ALLOWED_TIMES,
+  isServiceClosedOnDate,
 } from '@/lib/domain/reservations';
+import { currentUnit } from '@/lib/domain/unit';
 import { BrandLogo } from '@/components/brand-logo';
 import { UnitSwitcher } from '@/components/unit-switcher';
 import { Button } from '@/components/ui/button';
@@ -54,15 +57,15 @@ const services: Record<
 > = {
   almoco: {
     label: 'Almoço',
-    subtitle: 'Terça a domingo',
-    times: ['11:00', '11:15', '11:30'],
+    subtitle: currentUnit === 'Navegantes' ? 'Todos os dias' : 'Terça a domingo',
+    times: ALLOWED_TIMES.almoco,
     cutoff: '11h30',
   },
   rodizio: {
     label: 'Rodízio',
     subtitle: 'Terça a domingo',
-    times: ['18:30', '18:45', '19:00'],
-    cutoff: '19h',
+    times: ALLOWED_TIMES.rodizio,
+    cutoff: currentUnit === 'Navegantes' ? '19h30' : '19h',
   },
 };
 
@@ -109,10 +112,10 @@ export default function Home() {
     return { minDate: minimum, maxDate: brazilDate(maximum) };
   }, [service, settings.maxBookingMonths, settings.minAdvanceHours]);
 
-  const mondaySelected = useMemo(() => {
+  const serviceClosed = useMemo(() => {
     if (!date) return false;
-    return new Date(`${date}T12:00:00`).getDay() === 1;
-  }, [date]);
+    return isServiceClosedOnDate(service, date);
+  }, [date, service]);
 
   const selectedException = useMemo(
     () =>
@@ -131,7 +134,7 @@ export default function Home() {
       : selectedException?.bookingPaused
         ? selectedException.customerNotice ||
           'As reservas online estão temporariamente suspensas nesta data.'
-        : mondaySelected && selectedException?.isOpen !== true
+        : serviceClosed && selectedException?.isOpen !== true
           ? 'O Top Haus não receberá reservas para este serviço nesta segunda-feira.'
           : '';
 
@@ -431,7 +434,7 @@ export default function Home() {
                         className="h-11 border-black/12 bg-white px-3"
                         required
                       />
-                      {mondaySelected && !selectedException && (
+                      {serviceClosed && !selectedException && (
                         <p className="text-xs font-medium text-[#7b571d]">
                           Segundas-feiras abrem somente em datas especiais.
                         </p>

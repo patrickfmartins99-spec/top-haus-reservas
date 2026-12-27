@@ -45,6 +45,7 @@ import type { SpecialDateException } from '@/lib/domain/special-dates';
 import { fetchWithTimeout } from '@/lib/client/fetch-with-timeout';
 import { useStaffEntitySync } from '@/components/use-staff-entity-sync';
 import { mergeStaffEntity } from '@/lib/client/staff-events';
+import { ALLOWED_TIMES } from '@/lib/domain/reservations';
 import {
   brazilDate,
   cacheBelongsToToday,
@@ -75,10 +76,7 @@ type Reservation = {
   outcomeNote: string;
 };
 
-const times: Record<string, string[]> = {
-  almoco: ['11:00', '11:15', '11:30'],
-  rodizio: ['18:30', '18:45', '19:00'],
-};
+const times: Record<string, string[]> = ALLOWED_TIMES;
 
 async function loadReservations(
   user: User,

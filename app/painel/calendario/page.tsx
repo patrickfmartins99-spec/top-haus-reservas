@@ -33,6 +33,7 @@ import {
 } from '@/components/ui/native-select';
 import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
+import { currentUnit } from '@/lib/domain/unit';
 import { brazilDate, type ServiceType } from '@/lib/domain/reservations';
 import type {
   SpecialDateException,
@@ -322,7 +323,7 @@ export default function SpecialDatesPage() {
                 onChange={(event) =>
                   setDraft({ ...draft, arrivalTimes: event.target.value })
                 }
-                placeholder="18:30, 18:45, 19:00 — vazio usa os horários padrão"
+                placeholder={currentUnit === 'Navegantes' ? '18:30, 18:45, 19:00, 19:15, 19:30 — vazio usa os horários padrão' : '18:30, 18:45, 19:00 — vazio usa os horários padrão'}
               />
               <p className="text-sm text-black/55">
                 Separe os horários por vírgula.

@@ -6,7 +6,7 @@ import { after, NextResponse } from 'next/server';
 import {
   ALLOWED_TIMES,
   arrivalTimeNeedsAuthorization,
-  isMonday,
+  isServiceClosedOnDate,
   isReservationInput,
   reservationInstant,
   canBook,
@@ -347,7 +347,7 @@ export async function POST(request: Request) {
       const specialDate = specialDateSnapshot.data();
       if (
         specialDate?.isOpen === false ||
-        (isMonday(payload.serviceDate) && specialDate?.isOpen !== true)
+        (isServiceClosedOnDate(payload.service, payload.serviceDate) && specialDate?.isOpen !== true)
       ) {
         throw new Error('CLOSED_DATE');
       }

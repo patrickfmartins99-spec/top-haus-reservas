@@ -12,10 +12,11 @@ const units = ['Piçarras', 'Navegantes'] as const;
 
 export function UnitSelection({ staff = false }: { staff?: boolean }) {
   const destination = staff ? '/entrar/acesso' : '/cliente';
-  const preferenceKey = `tophaus.reservas.unidade.${staff ? 'equipe' : 'cliente'}`;
-  const [ready, setReady] = useState(false);
+  const preferenceKey = 'tophaus.reservas.unidade.equipe';
+  const [ready, setReady] = useState(!staff);
 
   useEffect(() => {
+    if (!staff) return;
     if (new URLSearchParams(window.location.search).get('trocar') === '1') {
       setReady(true);
       return;
@@ -33,9 +34,10 @@ export function UnitSelection({ staff = false }: { staff?: boolean }) {
     } else {
       setReady(true);
     }
-  }, [destination, preferenceKey]);
+  }, [destination, preferenceKey, staff]);
 
   function remember(unit: string) {
+    if (!staff) return;
     try {
       window.localStorage.setItem(preferenceKey, unit);
     } catch {
@@ -74,11 +76,16 @@ export function UnitSelection({ staff = false }: { staff?: boolean }) {
 
         <div className="mt-8 grid gap-4 sm:grid-cols-2 sm:gap-5">
           {units.map((unit) => {
-            const href =
-              unit === currentUnit
+            const href = staff
+              ? unit === currentUnit
                 ? destination
                 : otherUnitUrl
                   ? `${otherUnitUrl}${destination}`
+                  : null
+              : unit === currentUnit
+                ? unit === 'Navegantes' ? '/navegantes' : '/picarras'
+                : otherUnitUrl
+                  ? `${otherUnitUrl}/${unit === 'Navegantes' ? 'navegantes' : 'picarras'}`
                   : null;
             const content = (
               <>
@@ -137,4 +144,3 @@ export function UnitSelection({ staff = false }: { staff?: boolean }) {
     </main>
   );
 }
-

@@ -36,6 +36,7 @@ import {
 } from '@/components/ui/native-select';
 import { Textarea } from '@/components/ui/textarea';
 import { buildWhatsAppUrl } from '@/lib/whatsapp';
+import { ALLOWED_TIMES } from '@/lib/domain/reservations';
 
 type Reservation = {
   id: string;
@@ -55,10 +56,7 @@ type Reservation = {
   restaurantWhatsapp: string;
 };
 
-const times: Record<string, string[]> = {
-  almoco: ['11:00', '11:15', '11:30'],
-  rodizio: ['18:30', '18:45', '19:00'],
-};
+const times: Record<string, string[]> = ALLOWED_TIMES;
 const statusLabels: Record<string, string> = {
   pending_approval: 'Aguardando aprovação',
   confirmed: 'Confirmada',

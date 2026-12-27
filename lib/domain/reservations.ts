@@ -1,5 +1,7 @@
 export type ServiceType = 'almoco' | 'rodizio';
 
+const isNavegantes = process.env.NEXT_PUBLIC_TOP_HAUS_UNIT === 'navegantes';
+
 export type ReservationStatus =
   | 'pending_approval'
   | 'confirmed'
@@ -73,7 +75,9 @@ export function minimumBookingDate(
 
 export const ALLOWED_TIMES: Record<ServiceType, string[]> = {
   almoco: ['11:00', '11:15', '11:30'],
-  rodizio: ['18:30', '18:45', '19:00'],
+  rodizio: isNavegantes
+    ? ['18:30', '18:45', '19:00', '19:15', '19:30']
+    : ['18:30', '18:45', '19:00'],
 };
 
 export function arrivalTimeNeedsAuthorization({
@@ -153,4 +157,8 @@ export function isWithinBookingWindow(
 
 export function isMonday(serviceDate: string) {
   return new Date(`${serviceDate}T12:00:00-03:00`).getDay() === 1;
+}
+
+export function isServiceClosedOnDate(service: ServiceType, serviceDate: string) {
+  return isMonday(serviceDate) && !(isNavegantes && service === 'almoco');
 }

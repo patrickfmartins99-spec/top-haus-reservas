@@ -1,4 +1,5 @@
 import type { Firestore } from 'firebase-admin/firestore';
+import { currentUnit } from '@/lib/domain/unit';
 
 export type OperationalSettings = {
   lunchArrivalLimit: string;
@@ -14,7 +15,7 @@ export type OperationalSettings = {
 
 export const DEFAULT_OPERATIONAL_SETTINGS: OperationalSettings = {
   lunchArrivalLimit: '11:30',
-  dinnerArrivalLimit: '19:00',
+  dinnerArrivalLimit: currentUnit === 'Navegantes' ? '19:30' : '19:00',
   minAdvanceHours: 24,
   maxBookingMonths: 12,
   capacityPerService: 70,

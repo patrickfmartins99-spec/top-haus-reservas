@@ -10,7 +10,7 @@ import {
 import {
   ALLOWED_TIMES,
   arrivalTimeNeedsAuthorization,
-  isMonday,
+  isServiceClosedOnDate,
   isReservationInput,
   reservationInstant,
   canBook,
@@ -492,7 +492,7 @@ export async function PATCH(
       if (shouldValidateOpening) {
         if (
           specialDate?.isOpen === false ||
-          (isMonday(payload.serviceDate) && specialDate?.isOpen !== true)
+          (isServiceClosedOnDate(payload.service, payload.serviceDate) && specialDate?.isOpen !== true)
         ) {
           throw new Error('CLOSED_DATE');
         }

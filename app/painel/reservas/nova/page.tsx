@@ -14,7 +14,8 @@ import {
   NativeSelectOption,
 } from '@/components/ui/native-select';
 import { Textarea } from '@/components/ui/textarea';
-import { brazilDate } from '@/lib/domain/reservations';
+import { ALLOWED_TIMES, brazilDate, isServiceClosedOnDate } from '@/lib/domain/reservations';
+import { currentUnit } from '@/lib/domain/unit';
 import { DEFAULT_OPERATIONAL_SETTINGS } from '@/lib/domain/operational-settings';
 import type { SpecialDateException } from '@/lib/domain/special-dates';
 import { getFirebaseClient } from '@/lib/firebase/client';
@@ -25,10 +26,7 @@ import {
 
 type Service = 'almoco' | 'rodizio';
 
-const times: Record<Service, string[]> = {
-  almoco: ['11:00', '11:15', '11:30'],
-  rodizio: ['18:30', '18:45', '19:00'],
-};
+const times: Record<Service, string[]> = ALLOWED_TIMES;
 
 export default function NewReservationPage() {
   const router = useRouter();
@@ -65,9 +63,7 @@ export default function NewReservationPage() {
   const availableTimes = selectedException?.arrivalTimes.length
     ? selectedException.arrivalTimes
     : times[service];
-  const monday = serviceDate
-    ? new Date(`${serviceDate}T12:00:00-03:00`).getDay() === 1
-    : false;
+  const closedOnMonday = serviceDate ? isServiceClosedOnDate(service, serviceDate) : false;
   const unavailableReason =
     selectedException?.isOpen === false
       ? selectedException.customerNotice ||
@@ -75,7 +71,7 @@ export default function NewReservationPage() {
       : selectedException?.bookingPaused
         ? selectedException.customerNotice ||
           'Novas reservas estão suspensas nesta data.'
-        : monday && selectedException?.isOpen !== true
+        : closedOnMonday && selectedException?.isOpen !== true
           ? 'Este serviço está fechado nesta segunda-feira.'
           : '';
   const { minDate, maxDate } = useMemo(() => {
@@ -264,7 +260,7 @@ export default function NewReservationPage() {
                   Almoço — chegada até 11h30
                 </NativeSelectOption>
                 <NativeSelectOption value="rodizio">
-                  Rodízio — chegada até 19h
+                  Rodízio — chegada até {currentUnit === 'Navegantes' ? '19h30' : '19h'}
                 </NativeSelectOption>
               </NativeSelect>
             </div>

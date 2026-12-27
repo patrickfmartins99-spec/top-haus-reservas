@@ -5,7 +5,7 @@ import { after, NextResponse } from 'next/server';
 import { getOperationalSettings } from '@/lib/domain/operational-settings';
 import {
   ALLOWED_TIMES,
-  isMonday,
+  isServiceClosedOnDate,
   isReservationInput,
   reservationInstant,
   type ReservationStatus,
@@ -494,7 +494,7 @@ export async function PATCH(request: Request) {
         const specialDate = specialDateSnapshot.data();
         if (
           specialDate?.isOpen === false ||
-          (isMonday(reservation.serviceDate) && specialDate?.isOpen !== true)
+          (isServiceClosedOnDate(reservation.service, reservation.serviceDate) && specialDate?.isOpen !== true)
         )
           throw new Error('CLOSED_DATE');
         if (specialDate?.bookingPaused === true)

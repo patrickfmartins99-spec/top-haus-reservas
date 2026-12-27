@@ -1,15 +1,17 @@
 'use client';
 
 import { useEffect } from 'react';
-import { currentUnit } from '@/lib/domain/unit';
+import { currentUnit, otherUnitUrl } from '@/lib/domain/unit';
 
 export function UnitSwitcher({ staff = false }: { staff?: boolean }) {
-  const selectionUrl = staff ? '/entrar?trocar=1' : '/?trocar=1';
+  const mainSite = currentUnit === 'Piçarras' ? '' : otherUnitUrl;
+  const selectionUrl = staff ? `${mainSite}/colaborador?trocar=1` : `${mainSite}/`;
 
   useEffect(() => {
+    if (!staff) return;
     try {
       window.localStorage.setItem(
-        `tophaus.reservas.unidade.${staff ? 'equipe' : 'cliente'}`,
+        'tophaus.reservas.unidade.equipe',
         currentUnit,
       );
     } catch {
@@ -46,4 +48,3 @@ export function UnitSwitcher({ staff = false }: { staff?: boolean }) {
     </div>
   );
 }
-
