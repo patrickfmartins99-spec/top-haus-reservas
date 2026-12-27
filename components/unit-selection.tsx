@@ -82,11 +82,7 @@ export function UnitSelection({ staff = false }: { staff?: boolean }) {
                 : otherUnitUrl
                   ? `${otherUnitUrl}${destination}`
                   : null
-              : unit === currentUnit
-                ? unit === 'Navegantes' ? '/navegantes' : '/picarras'
-                : otherUnitUrl
-                  ? `${otherUnitUrl}/${unit === 'Navegantes' ? 'navegantes' : 'picarras'}`
-                  : null;
+              : `${currentUnit === 'Piçarras' ? '' : otherUnitUrl}/${unit === 'Navegantes' ? 'navegantes' : 'picarras'}`;
             const content = (
               <>
                 <span className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.16em] text-[#70442a]">
