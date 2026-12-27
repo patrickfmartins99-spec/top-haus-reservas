@@ -80,6 +80,15 @@ export const ALLOWED_TIMES: Record<ServiceType, string[]> = {
     : ['18:30', '18:45', '19:00'],
 };
 
+export function allowedTimesForUnit(unit: 'Piçarras' | 'Navegantes'): Record<ServiceType, string[]> {
+  return {
+    almoco: ALLOWED_TIMES.almoco,
+    rodizio: unit === 'Navegantes'
+      ? ['18:30', '18:45', '19:00', '19:15', '19:30']
+      : ['18:30', '18:45', '19:00'],
+  };
+}
+
 export function arrivalTimeNeedsAuthorization({
   arrivalTime,
   allowedTimes,
@@ -160,5 +169,13 @@ export function isMonday(serviceDate: string) {
 }
 
 export function isServiceClosedOnDate(service: ServiceType, serviceDate: string) {
-  return isMonday(serviceDate) && !(isNavegantes && service === 'almoco');
+  return isServiceClosedOnDateForUnit(service, serviceDate, isNavegantes ? 'Navegantes' : 'Piçarras');
+}
+
+export function isServiceClosedOnDateForUnit(
+  service: ServiceType,
+  serviceDate: string,
+  unit: 'Piçarras' | 'Navegantes',
+) {
+  return isMonday(serviceDate) && !(unit === 'Navegantes' && service === 'almoco');
 }

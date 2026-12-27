@@ -3,7 +3,7 @@
 import { useEffect } from 'react';
 import { currentUnit, otherUnitUrl } from '@/lib/domain/unit';
 
-export function UnitSwitcher({ staff = false }: { staff?: boolean }) {
+export function UnitSwitcher({ staff = false, unit = currentUnit }: { staff?: boolean; unit?: 'Piçarras' | 'Navegantes' }) {
   const mainSite = currentUnit === 'Piçarras' ? '' : otherUnitUrl;
   const selectionUrl = staff ? `${mainSite}/colaborador?trocar=1` : `${mainSite}/`;
 
@@ -36,7 +36,7 @@ export function UnitSwitcher({ staff = false }: { staff?: boolean }) {
   return (
     <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-black/10 bg-[#f5f0eb] px-4 py-2 text-sm font-semibold text-[#3f281c] sm:px-8">
       <span>
-        Unidade: <strong className="font-extrabold">{currentUnit}</strong>
+        Unidade: <strong className="font-extrabold">{unit}</strong>
       </span>
       <a
         href={selectionUrl}

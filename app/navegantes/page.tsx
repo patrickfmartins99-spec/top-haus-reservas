@@ -1,7 +1,6 @@
-import { redirect } from 'next/navigation';
-import { currentUnit, otherUnitUrl } from '@/lib/domain/unit';
+import { currentUnit } from '@/lib/domain/unit';
+import CustomerReservationPage from '@/components/customer-reservation-page';
 
 export default function NavegantesEntryPage() {
-  if (currentUnit === 'Navegantes') redirect('/cliente');
-  redirect(otherUnitUrl ? `${otherUnitUrl}/cliente` : '/');
+  return <CustomerReservationPage unit="Navegantes" apiPrefix={currentUnit === 'Piçarras' ? '/navegantes' : ''} />;
 }
