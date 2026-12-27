@@ -38,6 +38,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { cn } from '@/lib/utils';
+import { buildWhatsAppUrl } from '@/lib/whatsapp';
 import {
   DEFAULT_OPERATIONAL_SETTINGS,
   type OperationalSettings,
@@ -90,6 +91,7 @@ export default function CustomerReservationPage({
     status: string;
   } | null>(null);
   const [error, setError] = useState('');
+  const [capacityExhausted, setCapacityExhausted] = useState(false);
   const [settings, setSettings] = useState<OperationalSettings>(
     unit === 'Navegantes'
       ? { ...DEFAULT_OPERATIONAL_SETTINGS, dinnerArrivalLimit: '19:30' }
@@ -144,6 +146,17 @@ export default function CustomerReservationPage({
         : serviceClosed && selectedException?.isOpen !== true
           ? 'O Top Haus não receberá reservas para este serviço nesta segunda-feira.'
           : '';
+  const supportWhatsapp = settings.restaurantWhatsapp ||
+    (unit === 'Navegantes' ? '4733425114' : '4733470054');
+  const selectedDateLabel = date === brazilDate(new Date())
+    ? 'hoje'
+    : `o dia ${date.slice(8, 10)}/${date.slice(5, 7)}/${date.slice(0, 4)}`;
+  const soldOutWhatsappUrl = capacityExhausted && date
+    ? buildWhatsAppUrl(
+        supportWhatsapp,
+        `Olá! Vi que as reservas pelo site para ${selectedDateLabel} estão esgotadas no ${service === 'almoco' ? 'almoço' : 'rodízio'} da unidade Top Haus ${unit}. Poderiam verificar se ainda há possibilidade de reservar para ${partySize} ${partySize === 1 ? 'pessoa' : 'pessoas'}?`,
+      )
+    : '';
 
   function chooseService(nextService: Service) {
     setService(nextService);
@@ -154,6 +167,8 @@ export default function CustomerReservationPage({
       specialTimes?.length ? specialTimes[0] : services[nextService].times[0],
     );
     setChecked(false);
+    setCapacityExhausted(false);
+    setError('');
   }
 
   function chooseDate(nextDate: string) {
@@ -166,6 +181,8 @@ export default function CustomerReservationPage({
       : services[service].times;
     if (!nextTimes.includes(time)) setTime(nextTimes[0] ?? '');
     setChecked(false);
+    setCapacityExhausted(false);
+    setError('');
   }
 
   async function checkAvailability(
@@ -189,6 +206,7 @@ export default function CustomerReservationPage({
       notes: notes.trim().slice(0, 1000),
     };
     if (!checked) {
+      setCapacityExhausted(false);
       const checkedSelection = currentSelection;
       const deadlineValid = canBook(
         { service, serviceDate: date, arrivalTime: time },
@@ -215,6 +233,7 @@ export default function CustomerReservationPage({
         if (!response.ok) throw new Error(availability.error ?? 'Não foi possível consultar as vagas.');
         if (!availability.available) {
           setError('Reservas esgotadas. Verifique a possibilidade de reservar diretamente com a equipe.');
+          setCapacityExhausted(true);
           return;
         }
         if (selectionRef.current !== checkedSelection) return;
@@ -230,6 +249,7 @@ export default function CustomerReservationPage({
 
     setSubmitting(true);
     setError('');
+    setCapacityExhausted(false);
     try {
       const requestKey = await creationRequestKey(
         requestScope,
@@ -241,8 +261,14 @@ export default function CustomerReservationPage({
         body: JSON.stringify({ ...input, requestKey }),
       });
       const data = await response.json();
-      if (!response.ok)
+      if (!response.ok) {
+        setCapacityExhausted(
+          response.status === 409 &&
+          typeof data.error === 'string' &&
+          data.error.startsWith('Reservas esgotadas.'),
+        );
         throw new Error(data.error ?? 'Não foi possível concluir a reserva.');
+      }
       clearCreationRequestKey(requestScope);
       setResult(data);
     } catch (caughtError) {
@@ -458,6 +484,8 @@ export default function CustomerReservationPage({
                           onClick={() => {
                             setPartySize((value) => Math.max(1, value - 1));
                             setChecked(false);
+                            setCapacityExhausted(false);
+                            setError('');
                           }}
                           className="grid size-8 place-items-center rounded-md hover:bg-black/5"
                           aria-label="Remover uma pessoa"
@@ -472,6 +500,8 @@ export default function CustomerReservationPage({
                           onClick={() => {
                             setPartySize((value) => value + 1);
                             setChecked(false);
+                            setCapacityExhausted(false);
+                            setError('');
                           }}
                           className="grid size-8 place-items-center rounded-md hover:bg-black/5"
                           aria-label="Adicionar uma pessoa"
@@ -495,6 +525,8 @@ export default function CustomerReservationPage({
                           onClick={() => {
                             setTime(item);
                             setChecked(false);
+                            setCapacityExhausted(false);
+                            setError('');
                           }}
                           className={cn(
                             'h-10 rounded-lg border text-sm font-semibold transition',
@@ -589,12 +621,23 @@ export default function CustomerReservationPage({
                   )}
 
                   {error && (
-                    <p
+                    <div
                       className="rounded-lg bg-destructive/10 px-4 py-3 text-sm font-medium text-destructive"
                       role="alert"
                     >
-                      {error}
-                    </p>
+                      <p>{error}</p>
+                      {soldOutWhatsappUrl && (
+                        <a
+                          href={soldOutWhatsappUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="mt-3 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-black px-4 py-2 text-center font-bold text-white transition hover:bg-black/80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black"
+                        >
+                          <MessageCircle className="size-5" />
+                          Consultar disponibilidade no WhatsApp
+                        </a>
+                      )}
+                    </div>
                   )}
 
                   <Button
@@ -663,3 +706,4 @@ export default function CustomerReservationPage({
     </main>
   );
 }
+
